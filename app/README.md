@@ -1,8 +1,10 @@
 # SmartFlood: ứng dụng điện thoại
 
+> **Phạm vi README — đối chiếu mã nguồn 30/10/2026:** `D:\Projects\SmartFlood\app`. Backend đi kèm nằm ở [`../backend/README.md`](../backend/README.md). Bản này có build APK và giao diện dữ liệu 3.1. Bản `OneDrive/SmartFlood/smartflood-app` hiện chưa đồng bộ các thay đổi Android và V thoát nước.
+
 App điện thoại của đề tài **"SMARTFLOOD – Hệ thống IoT giám sát, cảnh báo sớm và hỗ trợ định tuyến tránh ngập đô thị"**.
 
-App lấy dữ liệu từ **backend SmartFlood mới** (thư mục `smartflood-backend` nằm cạnh thư mục app, xem README của backend). Mỗi trạm đo ngập (ESP32) tự bắt Wi-Fi và gửi dữ liệu qua MQTT lên backend, 5 phút 1 lần; backend lưu lại, đẩy xuống app, và mỗi đêm học lại công thức dự báo rồi gửi hệ số mới về trạm. **App không cần tài khoản**: mở lên là dùng. App làm các chức năng trong tài liệu `SmartFlood_App_Requirements.pdf` (FR-01 → FR-15), riêng phần đăng nhập đã bỏ theo yêu cầu mới. **Màn Bản đồ là màn chính: mở app là thấy ngay tình hình ngập quanh mình.** App chạy được trên **điện thoại** (qua app Expo Go) và trên **laptop** (qua trình duyệt, xem mục 2 phần cuối).
+App lấy dữ liệu từ **backend SmartFlood mới** (thư mục `backend` nằm cạnh thư mục app, xem README của backend). Mỗi trạm đo ngập (ESP32) tự bắt Wi-Fi và gửi dữ liệu qua MQTT lên backend, 5 phút 1 lần; backend lưu lại, đẩy xuống app, và mỗi đêm học lại công thức dự báo rồi gửi hệ số mới về trạm. **App không cần tài khoản**: mở lên là dùng. App tham chiếu FR-01 đến FR-15 trong tài liệu yêu cầu; phạm vi đã thay đổi, xem bảng đối chiếu ở mục 8 (đăng nhập đã bỏ, push khi đóng app chưa có). **Màn Bản đồ là màn chính: mở app là thấy ngay tình hình ngập quanh mình.** App có cấu hình chạy trên **điện thoại** (Expo Go khi tương thích, hoặc APK Android tự build) và trên **laptop** (qua trình duyệt, xem mục 2 phần cuối).
 
 ```
 Trạm đo ngập ──Wi-Fi + MQTT──▶ Backend SmartFlood ──API + Socket.IO──▶ App (đây)
@@ -12,7 +14,7 @@ Trạm đo ngập ──Wi-Fi + MQTT──▶ Backend SmartFlood ──API + Soc
                                      kiểm tra tuyến, học lại công thức)
 ```
 
-**Trạm thật hiện có:** A01, A02. Từ 29/10/2026 (**gói tin bản 3.1**) mỗi lần đo trạm gửi đủ 5 thành phần của công thức: **độ ngập hiện tại H** (mm, độ sâu nước trên mặt đường), **độ ngập dự báo sau 5 phút** (mm), **tốc độ thoát nước V** (mm/5 phút), **lượng mưa trong 5 phút R** (mm), **thủy triều S** (m), kèm giờ đo (giờ Việt Nam) và số phiên bản công thức. **Trạm tự tính V và dự báo; app chỉ nhận và hiển thị, không tính lại.** Backend đổi đơn vị rồi gửi xuống app; app hiện độ ngập (cm) kèm ô **"Sau 5 phút"** (Đang dâng / Đang rút / Ổn định, so dự báo với hiện tại ±2 mm), **Thoát nước**, **Mưa (5 phút)**, **Thủy triều (m)** và công thức. Trạm chưa gửi dự báo, hoặc dữ liệu đã cũ, thì ô "Sau 5 phút" ghi **"Chưa có thông tin"**. Gói tin cũ (3.0 có tốc độ dâng, 2.0 có cường độ mưa) vẫn được nhận; app không hiện tốc độ dâng nữa.
+**Mã trạm đã thống nhất với nhóm IoT:** A01, A02 (không phải danh sách cố định trong code; trạm thực tế do API trả về). Từ 29/10/2026 (**gói tin bản 3.1**) mỗi lần đo trạm gửi đủ 5 thành phần của công thức: **độ ngập hiện tại H** (mm, độ sâu nước trên mặt đường), **độ ngập dự báo sau 5 phút** (mm), **tốc độ thoát nước V** (mm/5 phút), **lượng mưa trong 5 phút R** (mm), **thủy triều S** (m), kèm giờ đo (giờ Việt Nam) và số phiên bản công thức. **Trạm tự tính V và dự báo; app chỉ nhận và hiển thị, không tính lại.** Backend đổi đơn vị rồi gửi xuống app; app hiện độ ngập (cm) kèm ô **"Sau 5 phút"** (Đang dâng / Đang rút / Ổn định, so dự báo với hiện tại ±2 mm), **Thoát nước**, **Mưa (5 phút)**, **Thủy triều (m)** và công thức. Trạm chưa gửi dự báo, hoặc dữ liệu đã cũ, thì ô "Sau 5 phút" ghi **"Chưa có thông tin"**. Gói tin cũ (3.0 có tốc độ dâng, 2.0 có cường độ mưa) vẫn được nhận; app không hiện tốc độ dâng nữa.
 
 ---
 
@@ -340,7 +342,7 @@ Lần đầu nó hỏi có cài `@expo/ngrok` không thì gõ `y`, Enter. Cách 
 | Mở menu của Expo (Reload, tắt/bật chế độ debug...) | **Lắc điện thoại**, hoặc bấm `m` trong terminal trên máy tính |
 | Cấp lại quyền vị trí / thông báo lỡ bấm "Từ chối" | **Cài đặt → Ứng dụng → Expo Go → Quyền** → **Vị trí**: "Chỉ cho phép khi dùng ứng dụng"; **Cài đặt → Ứng dụng → Expo Go → Thông báo** → bật |
 | App ra nền một lúc là không còn nhận cảnh báo | Samsung hay "cho ngủ" app để tiết kiệm pin. **Cài đặt → Ứng dụng → Expo Go → Pin → Không hạn chế (Unrestricted)**. Kiểm tra thêm **Cài đặt → Chăm sóc thiết bị → Pin → Giới hạn sử dụng nền**: Expo Go **không** được nằm trong danh sách "Ứng dụng ngủ" / "Ứng dụng ngủ sâu" |
-| Bản đồ trắng, không hiện đường phố | Bản đồ Android dùng Google Maps: kiểm tra điện thoại có mạng (4G hoặc Wi-Fi có Internet). Cập nhật **Dịch vụ Google Play** trong CH Play |
+| Bản đồ trắng, không hiện đường phố | Bản Android này dùng Leaflet/WebView: kiểm tra mạng và log `[map]`; nguồn nền nằm ở `src/components/map/android/mapHtml.ts`. Bản iOS dùng react-native-maps |
 | Dùng hotspot của điện thoại cho máy tính bắt (khi Wi-Fi chặn) | **Cài đặt → Kết nối → Điểm truy cập di động và Chia sẻ kết nối → Điểm truy cập di động** → bật, rồi cho máy tính bắt Wi-Fi đó |
 
 ### Những lần sau
@@ -383,7 +385,7 @@ App chạy được ngay trên laptop bằng **Chrome / Edge**, có đủ **bả
 | Chức năng | Trên điện thoại | Trên laptop |
 |---|---|---|
 | Chọn điểm A / B khi kiểm tra tuyến, chọn điểm để xem ngập quanh đó | Chạm giữ trên bản đồ | **Bấm chuột phải** lên bản đồ |
-| Bản đồ nền | Google Maps (Android) / Apple Maps (iPhone) | **OpenStreetMap**, cần Internet. Không có mạng thì nền xám nhưng nhãn trạm vẫn hiện |
+| Bản đồ nền | Leaflet trong WebView (Android) / Apple Maps (iPhone) | **OpenStreetMap**, cần Internet. Không có mạng thì nền xám nhưng nhãn trạm vẫn hiện |
 | Vị trí của tôi (vòng 2 km, nút ◎) | GPS, chính xác | Trình duyệt **đoán qua Wi-Fi**, có thể lệch từ vài trăm mét tới vài km. Lệch quá thì chuột phải lên đúng chỗ mình để xem quanh đó |
 | Thông báo khi trạm tăng mức ngập | Có thông báo của điện thoại + dải cảnh báo | **Chỉ có dải cảnh báo** trên đầu màn hình |
 
@@ -395,11 +397,13 @@ App chạy được ngay trên laptop bằng **Chrome / Edge**, có đủ **bả
 
 ### Cài app lên Android bằng file APK (không cần laptop)
 
+Chạy các lệnh từ `D:\Projects\SmartFlood\app` (nếu đang ở gốc repo mới dùng `cd app`). `eas.json` có profile `apk` và `apk-demo`. Mã nguồn có cấu hình tránh lỗi WorkManager trong `app.json`, không thay cho kiểm thử APK thực tế. Nền Android trong `android/mapHtml.ts` thử Esri trước rồi OpenStreetMap khi lỗi tải tile; không còn dùng CARTO. Việc tự chuyển nguồn chỉ dựa vào lỗi tải, không nhận ra chữ lỗi nằm trong ảnh tile.
+
 File APK là app cài thẳng vào điện thoại Android, **không cần Expo Go, không cần laptop bật**: app lấy dữ liệu trực tiếp từ máy chủ `https://flood.agentwf.xyz` (chạy 24/7). Ai trong nhóm cũng cài được, và đây là cách nên dùng khi đi thi.
 
-**Bản đồ trên Android dùng OpenStreetMap** (Leaflet chạy trong WebView, file `src/components/map/StationMap.android.tsx`), không phải Google Maps → **không cần Google Maps API key**. iPhone vẫn dùng bản đồ của Apple (`StationMap.tsx`), trình duyệt dùng `StationMap.web.tsx`.
+**Bản đồ trên Android dùng Leaflet trong WebView** (Leaflet chạy trong WebView, file `src/components/map/StationMap.android.tsx`), không phải Google Maps → **không cần Google Maps API key**. iPhone vẫn dùng bản đồ của Apple (`StationMap.tsx`), trình duyệt dùng `StationMap.web.tsx`.
 
-**Tạo file APK** (dịch vụ EAS Build của Expo build trên mây, miễn phí, máy mình không cần cài Android SDK):
+**Tạo file APK** (dịch vụ EAS Build build trên mây; khả năng build và thời gian chờ phụ thuộc tài khoản):
 
 ```bash
 cd app
@@ -420,7 +424,7 @@ eas build -p android --profile apk
 
 ## 3. Chế độ DEMO (khi thuyết trình)
 
-Chế độ DEMO không cần mạng và không cần backend. App dùng dữ liệu mẫu trong `src/demo/` và hiện dải vàng **"CHẾ ĐỘ DEMO"** để không ai nhầm là số đo thật. Vị trí của bạn được giả lập ở gần Q.1 để thẻ "Quanh bạn" luôn có dữ liệu.
+Chế độ DEMO không cần backend cho số đo và cảnh báo mẫu. Nền bản đồ vẫn cần Internet; demo dữ liệu không có nghĩa bản đồ hoạt động hoàn toàn offline. App dùng dữ liệu mẫu trong `src/demo/` và hiện dải vàng **"CHẾ ĐỘ DEMO"** để không ai nhầm là số đo thật. Vị trí của bạn được giả lập ở gần Q.1 để thẻ "Quanh bạn" luôn có dữ liệu.
 
 **Bật DEMO:** mở file `.env.local` (Bước 7a), sửa dòng `EXPO_PUBLIC_DEMO_MODE=false` thành `EXPO_PUBLIC_DEMO_MODE=true`, lưu lại. Tắt app (`Ctrl+C`) rồi chạy lại:
 
@@ -463,233 +467,242 @@ Gợi ý kịch bản demo (khoảng 2 phút):
 
 ## 4. Cây thư mục
 
-Nguyên tắc: **mỗi file làm đúng 1 việc, tên file nói luôn việc đó.** Không biết một chức năng nằm ở đâu thì tìm theo tên trong cây dưới đây.
+Cây dưới đây được đối chiếu với các file có trong **chính thư mục này** ngày 30/10/2026. Mỗi dòng sau `#` giải thích file dùng để làm gì. Không liệt kê thư viện tải về (`node_modules/`), cache (`.expo/`), cấu hình riêng (`.env.local`) và file của công cụ hỗ trợ. `src/app/` chứa màn hình; các thư mục còn lại trong `src/` chứa phần xử lý hoặc giao diện dùng lại.
 
-Nhìn nhanh:
-
-```
-smartflood-app/
-├── src/
-│   ├── app/            MÀN HÌNH (mỗi file = 1 màn)
-│   ├── components/     MẢNH GIAO DIỆN (nút, thẻ, bản đồ, biểu đồ...)
-│   ├── state/          KHO DỮ LIỆU DÙNG CHUNG (trạm, realtime, theo dõi...)
-│   ├── api/            GỌI MÁY CHỦ (mỗi file = 1 API)
-│   ├── hooks/          hàm useXxx dùng lại
-│   ├── utils/          hàm nhỏ: tính toán, định dạng
-│   ├── types/          kiểu dữ liệu
-│   ├── constants/      màu, nhãn
-│   ├── config/         cấu hình
-│   ├── notifications/  thông báo
-│   ├── navigation/     chuyển màn
-│   ├── storage/        lưu trên máy
-│   └── demo/           dữ liệu mẫu
-└── (các file cấu hình: package.json, app.json, metro.config.js...)
-```
-
-Đầy đủ:
-
-```
-smartflood-app/
-├── assets/                                         # Biểu tượng app, ảnh màn hình chờ
-├── src/                                            # TOÀN BỘ CODE CỦA APP
-│   ├── api/                                        # NÓI CHUYỆN VỚI MÁY CHỦ — mỗi file gọi đúng 1 API
-│   │   ├── mappers/                                # Đổi JSON của máy chủ sang kiểu dữ liệu của app
-│   │   │   ├── toFloodLevel.ts                     # Chữ mức ngập của máy chủ → FloodLevel
-│   │   │   ├── toLatLngList.ts                     # JSON dãy tọa độ → LatLng[]
-│   │   │   ├── toNearbyFlooding.ts                 # JSON "Quanh bạn" → NearbyFlooding
-│   │   │   ├── toRouteCheckResult.ts               # JSON kiểm tra tuyến → RouteCheckResult
-│   │   │   ├── toSensorReading.ts                  # JSON 1 lần đo → SensorReading
-│   │   │   ├── toStation.ts                        # JSON trạm → Station
-│   │   │   └── toStationModel.ts                   # JSON 1 phiên bản công thức → StationModel
-│   │   ├── nearby/                                 # Quanh bạn
-│   │   │   └── getNearbyFlooding.ts                # ★ GET /api/v1/nearby — tình hình ngập quanh 1 vị trí ("Quanh bạn")
-│   │   ├── realtime/                               # Realtime
-│   │   │   └── connectRealtimeSocket.ts            # Kết nối Socket.IO, nhận sự kiện station:update
-│   │   ├── route/                                  # Tuyến đường
-│   │   │   └── checkRouteFloodRisk.ts              # POST /api/v1/route/check — kiểm tra tuyến đường
-│   │   ├── sensor/                                 # Số đo cảm biến
-│   │   │   └── getSensorHistory.ts                 # GET /api/v1/stations/:id/readings — lịch sử đo
-│   │   ├── stations/                               # Trạm
-│   │   │   ├── getStationList.ts                   # GET /api/v1/stations — danh sách trạm + tình trạng mới nhất
-│   │   │   └── getStationModels.ts                 # GET /api/v1/stations/:id/models — các phiên bản công thức của trạm
-│   │   ├── ApiError.ts                             # Kiểu lỗi khi máy chủ trả lỗi (có mã HTTP)
-│   │   └── requestJson.ts                          # Hàm gọi máy chủ DUY NHẤT (hết giờ chờ, lỗi, chế độ demo)
-│   ├── app/                                        # MÀN HÌNH — mỗi file là 1 màn, tên file = đường dẫn (Expo Router)
-│   │   ├── (tabs)/                                 # 5 màn có thanh tab dưới đáy
-│   │   │   ├── _layout.tsx                         # Thanh tab dưới đáy: Bản đồ | Tổng quan | Cảnh báo | Trạm | Cài đặt
-│   │   │   ├── alerts.tsx                          # Màn CẢNH BÁO: trạm đang cảnh báo, cảnh báo mới nhận (FR-11)
-│   │   │   ├── index.tsx                           # ★ Màn BẢN ĐỒ — màn chính: "Quanh bạn" 2 km, đường ngập, tuyến đường (FR-04, 13, 14)
-│   │   │   ├── overview.tsx                        # Màn TỔNG QUAN: chọn trạm, độ ngập, dự đoán, thông số (FR-03)
-│   │   │   ├── settings.tsx                        # Màn CÀI ĐẶT: thông báo, trạm theo dõi, thông tin app (FR-12)
-│   │   │   └── stations.tsx                        # Màn DANH SÁCH TRẠM: tìm, lọc, sắp xếp (FR-05)
-│   │   ├── station/                                # Màn chi tiết trạm (mở chồng lên trên tab)
-│   │   │   └── [nodeId].tsx                        # Màn CHI TIẾT TRẠM: độ ngập, dự đoán, lịch sử, công thức, vị trí (FR-06/07/08)
-│   │   ├── _layout.tsx                             # Khung gốc: bọc dữ liệu dùng chung, khai báo các màn, dải cảnh báo
-│   │   └── onboarding.tsx                          # Màn GIỚI THIỆU lần đầu mở app (FR-01)
-│   ├── components/                                 # MẢNH GIAO DIỆN tái sử dụng, chia theo chủ đề
-│   │   ├── alerts/                                 # Cảnh báo
-│   │   │   ├── RealtimeAlertBanner.tsx             # Dải cảnh báo đầu màn hình khi trạm tăng mức ngập
-│   │   │   └── RealtimeAlertItem.tsx               # Một cảnh báo realtime trong màn Cảnh báo
-│   │   ├── charts/                                 # Biểu đồ (vẽ bằng SVG)
-│   │   │   └── HistoryLineChart.tsx                # Biểu đồ đường lịch sử, ngắt ở chỗ thiếu dữ liệu
-│   │   ├── common/                                 # Mảnh dùng chung mọi nơi (nút, thẻ, trạng thái tải/lỗi/rỗng)
-│   │   │   ├── AppButton.tsx                       # Nút bấm dùng chung (xanh / viền / đỏ, đang xử lý)
-│   │   │   ├── Card.tsx                            # Khung thẻ trắng bo góc
-│   │   │   ├── ChoiceChip.tsx                      # Nút lựa chọn dạng viên (bộ lọc, khoảng thời gian)
-│   │   │   ├── DemoModeBanner.tsx                  # Dải vàng "CHẾ ĐỘ DEMO"
-│   │   │   ├── EmptyView.tsx                       # Trạng thái RỖNG (không có dữ liệu / không có kết quả)
-│   │   │   ├── ErrorView.tsx                       # Trạng thái LỖI + nút Thử lại
-│   │   │   ├── LoadingView.tsx                     # Trạng thái ĐANG TẢI
-│   │   │   ├── SectionTitle.tsx                    # Tiêu đề của một thẻ
-│   │   │   ├── StaleDataWarning.tsx                # Dòng báo "không cập nhật được, đang hiện dữ liệu cũ"
-│   │   │   ├── TextField.tsx                       # Ô nhập chữ có nhãn
-│   │   │   └── WebPhoneFrame.tsx                   # Trên laptop: hiện app trong khung rộng như điện thoại
-│   │   ├── forecast/                               # Dự đoán
-│   │   │   └── NodePredictionCard.tsx              # Thẻ dự đoán ngập (trạm chưa gửi dự báo → "Chưa có thông tin")
-│   │   ├── map/                                    # ★ Mọi thứ trên màn Bản đồ (file .web.tsx = bản cho trình duyệt)
-│   │   │   ├── FloodedRoadLines.tsx                # ★ Tô màu các đoạn đường bị ngập
-│   │   │   ├── FloodedRoadLines.web.tsx            # Tô màu đường ngập trên bản đồ web
-│   │   │   ├── FloodZoneCircle.tsx                 # Vòng vùng ảnh hưởng quanh trạm đang ngập
-│   │   │   ├── FloodZoneCircle.web.tsx             # Vòng vùng ngập trên bản đồ web
-│   │   │   ├── leafletMapStyles.css                # Giao diện của thư viện bản đồ Leaflet (bản web)
-│   │   │   ├── MapFilterBar.tsx                    # Thanh lọc trạm trên bản đồ (kèm số lượng)
-│   │   │   ├── MapLegend.tsx                       # Chú giải bản đồ
-│   │   │   ├── MapRoundButton.tsx                  # Nút tròn nổi trên bản đồ (vị trí, tuyến, tải lại)
-│   │   │   ├── NearbyRadiusCircle.tsx              # Vòng nét đứt 2 km "Quanh bạn"
-│   │   │   ├── NearbyRadiusCircle.web.tsx          # Vòng 2 km trên bản đồ web
-│   │   │   ├── NearbySummaryCard.tsx               # ★ Thẻ "Quanh bạn": có ngập gần bạn không, điểm ngập gần nhất
-│   │   │   ├── RealtimeStatusPill.tsx              # Viên trạng thái realtime + số trạm có dữ liệu mới
-│   │   │   ├── RouteCheckPanel.tsx                 # Khung kiểm tra tuyến: hướng dẫn từng bước + nút
-│   │   │   ├── RouteCheckResultView.tsx            # Kết quả kiểm tra tuyến (có "Chưa đủ dữ liệu đánh giá")
-│   │   │   ├── RouteLines.tsx                      # Vẽ tuyến chính (đỏ/xanh dương), tuyến tránh (xanh lá), điểm A/B
-│   │   │   ├── RouteLines.web.tsx                  # Vẽ tuyến đường + điểm A/B trên bản đồ web
-│   │   │   ├── StationInfoSheet.tsx                # Thẻ thông tin trạm ở đáy bản đồ khi chạm vào trạm
-│   │   │   ├── StationMap.tsx                      # ★ Bản đồ điện thoại: vòng 2 km, đường ngập, vùng ảnh hưởng, trạm, tuyến
-│   │   │   ├── StationMap.web.tsx                  # ★ Bản đồ trên trình duyệt (Leaflet + OpenStreetMap)
-│   │   │   ├── StationMarker.tsx                   # Nhãn trạm trên bản đồ (màu + ký hiệu + độ ngập, mờ nếu ngoài 2 km)
-│   │   │   ├── StationMarker.web.tsx               # Nhãn trạm trên bản đồ web (giống bản điện thoại)
-│   │   │   ├── UserLocationDot.web.tsx             # Chấm xanh vị trí của tôi trên bản đồ web
-│   │   │   └── WebMapController.web.tsx            # Nối bản đồ Leaflet với màn Bản đồ (bay tới, thu phóng, chuột phải)
-│   │   ├── overview/                               # Màn Tổng quan
-│   │   │   └── SystemSummaryCard.tsx               # Tóm tắt toàn hệ thống: số trạm theo từng mức
-│   │   ├── settings/                               # Màn Cài đặt
-│   │   │   └── FollowedStationRow.tsx              # 1 dòng trạm đang theo dõi trong màn Cài đặt
-│   │   └── station/                                # Mảnh hiển thị thông tin một trạm
-│   │       ├── ConnectionBadge.tsx                 # Nhãn kết nối: Online / Chậm / Offline
-│   │       ├── FloodLevelBadge.tsx                 # Nhãn mức ngập (màu + ký hiệu + chữ)
-│   │       ├── FollowButton.tsx                    # Nút Theo dõi / Bỏ theo dõi trạm
-│   │       ├── LastUpdateText.tsx                  # Dòng "Cập nhật ... trước" / "Dữ liệu đã cũ"
-│   │       ├── SensorHistoryCard.tsx               # Thẻ biểu đồ lịch sử 1 giờ / 24 giờ / 7 ngày + nút Xuất CSV (FR-07)
-│   │       ├── SensorMetricsCard.tsx               # ★ Thẻ thông số đo: lượng mưa, cường độ mưa, triều, nhiệt độ... (chỉ hiện ô trạm có gửi)
-│   │       ├── StationListItem.tsx                 # Một dòng trong danh sách trạm
-│   │       ├── StationLocationCard.tsx             # Thẻ tọa độ + bán kính ảnh hưởng
-│   │       ├── StationModelCard.tsx                # ★ Thẻ công thức dự đoán riêng của trạm + các phiên bản (trống nếu trạm chưa có)
-│   │       ├── StationPickerBar.tsx                # Thanh chọn trạm cuộn ngang
-│   │       └── WaterLevelCard.tsx                  # Thẻ độ ngập (chữ to nhất), 3 ngưỡng, mức ngập, kết nối
-│   ├── config/                                     # Cấu hình — muốn chỉnh thông số thì vào đây
-│   │   └── appConfig.ts                            # ★ Cấu hình chung: địa chỉ backend, demo, chu kỳ tải lại, bán kính 2 km
-│   ├── constants/                                  # Hằng số: màu, nhãn, danh sách lựa chọn
-│   │   ├── appColors.ts                            # Bảng màu chung của app
-│   │   ├── connectionStateStyles.ts                # Màu, chữ của trạng thái kết nối
-│   │   ├── floodLevelStyles.ts                     # Màu, ký hiệu, chữ của từng mức ngập
-│   │   ├── historyRanges.ts                        # Các khoảng xem lịch sử: 1 giờ, 24 giờ, 7 ngày
-│   │   ├── mapGestureText.ts                       # Chữ hướng dẫn chọn điểm: "chạm giữ" (điện thoại) / "bấm chuột phải" (laptop)
-│   │   ├── modelVariables.ts                       # Ý nghĩa các biến trong công thức (H, V, R, S; T, RH, L của công thức cũ)
-│   │   └── sensorMetrics.ts                        # ★ Danh sách thông số đo: tên, đơn vị, số chữ số lẻ
-│   ├── demo/                                       # Dữ liệu mẫu cho CHẾ ĐỘ DEMO (không cần mạng)
-│   │   ├── demoNearby.ts                           # "Quanh bạn" mẫu
-│   │   ├── demoRouteCheck.ts                       # Kiểm tra tuyến mẫu
-│   │   ├── demoSensorHistory.ts                    # Lịch sử đo mẫu (giống gói tin A01, A02)
-│   │   ├── demoStations.ts                         # Trạm mẫu cho chế độ demo (số đo giống gói tin A01, A02)
-│   │   ├── getDemoResponse.ts                      # "Máy chủ giả" cho chế độ demo
-│   │   └── startDemoRealtime.ts                    # Giả lập realtime cho chế độ demo
-│   ├── hooks/                                      # Hàm useXxx tái sử dụng
-│   │   ├── useAutoRefresh.ts                       # Tải dữ liệu + tự tải lại định kỳ, không hiện nhầm dữ liệu trạm cũ
-│   │   ├── useCurrentLocation.ts                   # Lấy vị trí hiện tại (có giới hạn 15 giây, báo rõ lý do nếu lỗi)
-│   │   ├── useNearbyFlooding.ts                    # Tải "Quanh bạn", tự tải lại khi có dữ liệu mới
-│   │   └── useShowOnboardingOnce.ts                # Lần đầu mở app → chuyển sang màn Giới thiệu
-│   ├── navigation/                                 # Hàm chuyển màn dùng chung
-│   │   ├── openStationDetail.ts                    # Mở màn chi tiết của một trạm
-│   │   └── openStationOnMap.ts                     # Mở tab Bản đồ và bay tới một trạm
-│   ├── notifications/                              # Thông báo trên điện thoại
-│   │   ├── configureNotifications.ts               # Cấu hình cách hiện thông báo + kênh Android
-│   │   ├── requestNotificationPermission.ts        # Xin quyền gửi thông báo
-│   │   ├── showFloodAlertNotification.ts           # Hiện 1 thông báo cảnh báo ngập trên điện thoại
-│   │   ├── useNotificationPermissionStatus.ts      # Đọc trạng thái quyền thông báo của hệ điều hành
-│   │   └── useOpenStationFromNotification.ts       # Chạm thông báo → mở đúng trạm
-│   ├── state/                                      # KHO DỮ LIỆU DÙNG CHUNG cho mọi màn (React Context)
-│   │   ├── AppProviders.tsx                        # Gộp các kho dữ liệu dùng chung
-│   │   ├── FavoritesProvider.tsx                   # Trạm đang theo dõi (lưu trên máy)
-│   │   ├── NotificationSettingsProvider.tsx        # Kho CÀI ĐẶT THÔNG BÁO trên điện thoại
-│   │   ├── RealtimeProvider.tsx                    # Nhận realtime, tạo cảnh báo khi trạm tăng mức ngập
-│   │   └── StationsProvider.tsx                    # Danh sách trạm dùng chung (tải định kỳ + gộp realtime)
-│   ├── storage/                                    # Lưu dữ liệu nhỏ trên điện thoại
-│   │   └── onboardingStorage.ts                    # Ghi nhớ đã xem màn giới thiệu chưa
-│   ├── types/                                      # Kiểu dữ liệu (TypeScript) — mỗi file 1 kiểu
-│   │   ├── ConnectionState.ts                      # Kiểu dữ liệu: trạng thái kết nối
-│   │   ├── FloodedRoad.ts                          # Kiểu 1 đoạn đường bị ngập
-│   │   ├── FloodLevel.ts                           # Kiểu dữ liệu: mức ngập (normal → critical)
-│   │   ├── FloodThresholds.ts                      # Kiểu 3 ngưỡng ngập
-│   │   ├── LatLng.ts                               # Kiểu dữ liệu: một tọa độ
-│   │   ├── NearbyFlooding.ts                       # Kiểu kết quả "Quanh bạn"
-│   │   ├── RealtimeFloodEvent.ts                   # Kiểu 1 cảnh báo realtime
-│   │   ├── RouteCheckResult.ts                     # Kiểu dữ liệu: kết quả kiểm tra tuyến
-│   │   ├── SensorReading.ts                        # Kiểu 1 lần đo
-│   │   ├── Station.ts                              # Kiểu 1 trạm
-│   │   └── StationModel.ts                         # Kiểu 1 phiên bản công thức dự đoán
-│   └── utils/                                      # Hàm tính toán / định dạng nhỏ — mỗi file 1 hàm
-│       ├── circleBoundsPoints.ts                   # 4 điểm mép vòng tròn (để thu/phóng vừa vòng 2 km)
-│       ├── describeLocationError.ts                # Đổi lỗi lấy vị trí thành câu dễ hiểu (vì sao + làm gì)
-│       ├── describeNearbyCenter.ts                 # Câu mô tả đang xem quanh đâu
-│       ├── distanceInMeters.ts                     # Khoảng cách giữa 2 tọa độ (m)
-│       ├── distanceToRouteInMeters.ts              # Khoảng cách từ 1 điểm tới tuyến đường (m)
-│       ├── filterStations.ts                       # Lọc trạm: tất cả / đang ngập / theo dõi / mất kết nối
-│       ├── findUnreliableStationsNearRoute.ts      # Tìm trạm mất kết nối nằm gần tuyến đường
-│       ├── floodLevelRank.ts                       # Thứ hạng mức ngập để so sánh
-│       ├── formatClockTime.ts                      # Hiển thị giờ:phút (giờ Việt Nam)
-│       ├── formatDateTime.ts                       # Hiển thị giờ:phút ngày/tháng/năm
-│       ├── formatDayAndTime.ts                     # Hiển thị ngày/tháng giờ:phút (trục biểu đồ)
-│       ├── formatDistance.ts                       # Hiển thị khoảng cách: "850 m", "2.3 km"
-│       ├── formatModelFormula.ts                   # Viết công thức thành 1 dòng chữ
-│       ├── formatModelNumber.ts                    # Viết 1 hệ số cho dễ đọc
-│       ├── formatQuickReadings.ts                  # Dòng tóm tắt "Mưa 14.4 mm/h · Triều 1.35 m · 29.4 °C" cho thẻ trạm trên bản đồ
-│       ├── formatSensorValue.ts                    # Hiển thị số đo + đơn vị; thiếu → "Chưa có dữ liệu"
-│       ├── formatTimeAgo.ts                        # Hiển thị "2 phút trước", "3 ngày trước"
-│       ├── getStationMarkerLook.ts                 # Màu + chữ của nhãn trạm (dùng chung điện thoại và web)
-│       ├── isOutsideNearby.ts                      # Trạm có nằm ngoài vòng 2 km không
-│       ├── isStationDataFresh.ts                   # Trạm còn dữ liệu mới không (online/chậm)
-│       ├── listRoadNames.ts                        # Tên các đường bị ngập quanh 1 trạm
-│       ├── mergeLiveStations.ts                    # Gộp dữ liệu realtime vào danh sách trạm
-│       ├── saveCsvFile.ts                          # Xuất CSV trên điện thoại: mở bảng Chia sẻ của máy
-│       ├── saveCsvFile.web.ts                      # Xuất CSV trên trình duyệt: tải file .csv về máy
-│       ├── searchStations.ts                       # Tìm trạm theo tên/mã, gõ không dấu được
-│       ├── shouldRaiseFloodAlert.ts                # Có nên báo động không (mức ngập tăng)
-│       ├── showAlert.ts                            # Hiện hộp thông báo, chạy được cả điện thoại lẫn trình duyệt
-│       ├── sortModelVariables.ts                   # Sắp các biến của công thức theo thứ tự dễ đọc
-│       ├── sortStations.ts                         # Sắp xếp trạm: tên / mực nước / mới nhất / gần nhất
-│       ├── splitSeriesAtGaps.ts                    # Cắt đường biểu đồ ở chỗ thiếu dữ liệu
-│       ├── toChartPoints.ts                        # Số đo → điểm vẽ biểu đồ (bỏ giá trị thiếu)
-│       ├── toFloodAlertEvent.ts                    # Tạo 1 cảnh báo từ trạm vừa tăng mức ngập
-│       ├── toNumberOrNull.ts                       # Đọc số an toàn: không phải số → null
-│       ├── toReadingsCsv.ts                        # Lịch sử đo → nội dung file CSV (chỉ cột trạm có gửi, ô trống = không có số)
-│       └── toVietnamTime.ts                        # Đổi giờ máy chủ (UTC) sang giờ Việt Nam
-├── .env.example                                    # Mẫu cấu hình: địa chỉ backend, bật/tắt chế độ demo
-├── .gitignore                                      # Những file KHÔNG đưa lên Git (node_modules, .env.local...)
-├── .npmrc                                          # Bắt npm dừng lại nếu máy dùng sai phiên bản Node
-├── .nvmrc                                          # Phiên bản Node cần dùng: 24
-├── AGENTS.md                                       # Ghi chú của mẫu Expo cho công cụ AI viết code (không ảnh hưởng app)
-├── app.json                                        # Cấu hình app Expo: tên, biểu tượng, quyền vị trí, thông báo
-├── expo-env.d.ts                                   # Giúp TypeScript hiểu kiểu dữ liệu của Expo (tự tạo, không sửa)
-├── metro.config.js                                 # Cấu hình đóng gói mặc định của Expo
-├── package-lock.json                               # Khóa đúng phiên bản thư viện (tự tạo, không sửa)
-├── package.json                                    # Danh sách thư viện và lệnh chạy (npm start...)
-├── README.md                                       # Bạn đang đọc file này
-└── tsconfig.json                                   # Cấu hình TypeScript, khai báo @/ = thư mục src/
+```text
+app/
+├── assets/  # Biểu tượng app, ảnh màn hình chờ
+│   ├── android-icon-background.png  # Tài nguyên ảnh của app
+│   ├── android-icon-foreground.png  # Tài nguyên ảnh của app
+│   ├── android-icon-monochrome.png  # Tài nguyên ảnh của app
+│   ├── favicon.png  # Tài nguyên ảnh của app
+│   ├── icon.png  # Tài nguyên ảnh của app
+│   └── splash-icon.png  # Tài nguyên ảnh của app
+├── scripts/  # Công cụ hỗ trợ tạo tài nguyên, không chạy trong giao diện
+│   └── buildLeafletBundle.js  # Đóng gói Leaflet JS và CSS vào leafletBundle.ts cho WebView Android
+├── src/  # TOÀN BỘ CODE CỦA APP
+│   ├── api/  # NÓI CHUYỆN VỚI MÁY CHỦ — mỗi file gọi đúng 1 API
+│   │   ├── mappers/  # Đổi JSON của máy chủ sang kiểu dữ liệu của app
+│   │   │   ├── toFloodLevel.ts  # Chữ mức ngập của máy chủ → FloodLevel
+│   │   │   ├── toLatLngList.ts  # JSON dãy tọa độ → LatLng[]
+│   │   │   ├── toNearbyFlooding.ts  # JSON "Quanh bạn" → NearbyFlooding
+│   │   │   ├── toRouteCheckResult.ts  # JSON kiểm tra tuyến → RouteCheckResult
+│   │   │   ├── toSensorReading.ts  # Kiểm tra số đo API, giữ giá trị thiếu là null, đổi triều từ cm sang m
+│   │   │   ├── toStation.ts  # JSON trạm → Station
+│   │   │   └── toStationModel.ts  # JSON 1 phiên bản công thức → StationModel
+│   │   ├── nearby/  # Quanh bạn
+│   │   │   └── getNearbyFlooding.ts  # GET /api/v1/nearby — tình hình ngập quanh 1 vị trí ("Quanh bạn")
+│   │   ├── realtime/  # Realtime
+│   │   │   └── connectRealtimeSocket.ts  # Kết nối Socket.IO, nhận sự kiện station:update
+│   │   ├── route/  # Tuyến đường
+│   │   │   └── checkRouteFloodRisk.ts  # POST /api/v1/route/check — kiểm tra tuyến đường
+│   │   ├── sensor/  # Số đo cảm biến
+│   │   │   └── getSensorHistory.ts  # GET /api/v1/stations/:id/readings — lịch sử đo
+│   │   ├── stations/  # Trạm
+│   │   │   ├── getStationList.ts  # GET /api/v1/stations — danh sách trạm + tình trạng mới nhất
+│   │   │   └── getStationModels.ts  # GET /api/v1/stations/:id/models — các phiên bản công thức của trạm
+│   │   ├── ApiError.ts  # Kiểu lỗi khi máy chủ trả lỗi (có mã HTTP)
+│   │   └── requestJson.ts  # Hàm gọi máy chủ DUY NHẤT (hết giờ chờ, lỗi, chế độ demo)
+│   ├── app/  # MÀN HÌNH — mỗi file là 1 màn, tên file = đường dẫn (Expo Router)
+│   │   ├── (tabs)/  # 5 màn có thanh tab dưới đáy
+│   │   │   ├── _layout.tsx  # Thanh tab dưới đáy: Bản đồ | Tổng quan | Cảnh báo | Trạm | Cài đặt
+│   │   │   ├── alerts.tsx  # Màn CẢNH BÁO: trạm đang cảnh báo, cảnh báo mới nhận (FR-11)
+│   │   │   ├── index.tsx  # Màn BẢN ĐỒ — màn chính: "Quanh bạn" 2 km, đường ngập, tuyến đường (FR-04, 13, 14)
+│   │   │   ├── overview.tsx  # Màn TỔNG QUAN: chọn trạm, độ ngập, dự đoán, thông số (FR-03)
+│   │   │   ├── settings.tsx  # Màn CÀI ĐẶT: thông báo, trạm theo dõi, thông tin app (FR-12)
+│   │   │   └── stations.tsx  # Màn DANH SÁCH TRẠM: tìm, lọc, sắp xếp (FR-05)
+│   │   ├── station/  # Màn chi tiết trạm (mở chồng lên trên tab)
+│   │   │   └── [nodeId].tsx  # Màn CHI TIẾT TRẠM: độ ngập, dự đoán, lịch sử, công thức, vị trí (FR-06/07/08)
+│   │   ├── _layout.tsx  # Khung gốc: bọc dữ liệu dùng chung, khai báo các màn, dải cảnh báo
+│   │   └── onboarding.tsx  # Màn GIỚI THIỆU lần đầu mở app (FR-01)
+│   ├── components/  # MẢNH GIAO DIỆN tái sử dụng, chia theo chủ đề
+│   │   ├── alerts/  # Cảnh báo
+│   │   │   ├── RealtimeAlertBanner.tsx  # Dải cảnh báo đầu màn hình khi trạm tăng mức ngập
+│   │   │   └── RealtimeAlertItem.tsx  # Một cảnh báo realtime trong màn Cảnh báo
+│   │   ├── charts/  # Biểu đồ (vẽ bằng SVG)
+│   │   │   └── HistoryLineChart.tsx  # Vẽ biểu đồ SVG, trục thời gian và các đoạn dữ liệu liên tục
+│   │   ├── common/  # Mảnh dùng chung mọi nơi (nút, thẻ, trạng thái tải/lỗi/rỗng)
+│   │   │   ├── AppButton.tsx  # Nút bấm dùng chung (xanh / viền / đỏ, đang xử lý)
+│   │   │   ├── Card.tsx  # Khung thẻ trắng bo góc
+│   │   │   ├── ChoiceChip.tsx  # Nút lựa chọn dạng viên (bộ lọc, khoảng thời gian)
+│   │   │   ├── DemoModeBanner.tsx  # Dải vàng "CHẾ ĐỘ DEMO"
+│   │   │   ├── EmptyView.tsx  # Trạng thái RỖNG (không có dữ liệu / không có kết quả)
+│   │   │   ├── ErrorView.tsx  # Trạng thái LỖI + nút Thử lại
+│   │   │   ├── LoadingView.tsx  # Trạng thái ĐANG TẢI
+│   │   │   ├── SectionTitle.tsx  # Tiêu đề của một thẻ
+│   │   │   ├── StaleDataWarning.tsx  # Dòng báo "không cập nhật được, đang hiện dữ liệu cũ"
+│   │   │   ├── TextField.tsx  # Ô nhập chữ có nhãn; dùng ở phần tìm kiếm, không tạo luồng đăng nhập
+│   │   │   └── WebPhoneFrame.tsx  # Trên laptop: hiện app trong khung rộng như điện thoại
+│   │   ├── forecast/  # Dự đoán
+│   │   │   └── NodePredictionCard.tsx  # Thẻ dự đoán ngập (trạm chưa gửi dự báo → "Chưa có thông tin")
+│   │   ├── map/  # Mọi thứ trên màn Bản đồ (file .web.tsx = bản cho trình duyệt)
+│   │   │   ├── android/  # Dữ liệu cảnh và HTML của bản đồ Android trong WebView
+│   │   │   │   ├── buildMapScene.ts  # Chuyển props trạm, vòng ngập và tuyến thành các lớp vẽ Leaflet
+│   │   │   │   ├── leafletBundle.ts  # Leaflet JS và CSS đã đóng gói; tạo bằng script, không sửa trực tiếp
+│   │   │   │   └── mapHtml.ts  # Tạo HTML bản đồ, chọn nguồn tile và nhận/gửi sự kiện với React Native
+│   │   │   ├── FloodedRoadLines.tsx  # Tô màu các đoạn đường bị ngập
+│   │   │   ├── FloodedRoadLines.web.tsx  # Tô màu đường ngập trên bản đồ web
+│   │   │   ├── FloodZoneCircle.tsx  # Vòng vùng ảnh hưởng quanh trạm đang ngập
+│   │   │   ├── FloodZoneCircle.web.tsx  # Vòng vùng ngập trên bản đồ web
+│   │   │   ├── leafletMapStyles.css  # Giao diện của thư viện bản đồ Leaflet (bản web)
+│   │   │   ├── MapFilterBar.tsx  # Thanh lọc trạm trên bản đồ (kèm số lượng)
+│   │   │   ├── MapLegend.tsx  # Chú giải bản đồ
+│   │   │   ├── MapRoundButton.tsx  # Nút tròn nổi trên bản đồ (vị trí, tuyến, tải lại)
+│   │   │   ├── NearbyRadiusCircle.tsx  # Vòng nét đứt 2 km "Quanh bạn"
+│   │   │   ├── NearbyRadiusCircle.web.tsx  # Vòng 2 km trên bản đồ web
+│   │   │   ├── NearbySummaryCard.tsx  # Thẻ "Quanh bạn": có ngập gần bạn không, điểm ngập gần nhất
+│   │   │   ├── RealtimeStatusPill.tsx  # Viên trạng thái realtime + số trạm có dữ liệu mới
+│   │   │   ├── RouteCheckPanel.tsx  # Điều khiển chọn A/B, gọi kiểm tra tuyến và đánh dấu dữ liệu không đủ mới
+│   │   │   ├── RouteCheckResultView.tsx  # Kết quả kiểm tra tuyến (có "Chưa đủ dữ liệu đánh giá")
+│   │   │   ├── RouteLines.tsx  # Vẽ tuyến chính (đỏ/xanh dương), tuyến tránh (xanh lá), điểm A/B
+│   │   │   ├── RouteLines.web.tsx  # Vẽ tuyến đường + điểm A/B trên bản đồ web
+│   │   │   ├── StationInfoSheet.tsx  # Thẻ thông tin trạm ở đáy bản đồ khi chạm vào trạm
+│   │   │   ├── StationMap.android.tsx  # Bản đồ Android: WebView, cập nhật cảnh và chuyển thao tác chạm về app
+│   │   │   ├── StationMap.tsx  # Bản đồ react-native-maps và kiểu props dùng chung; iOS dùng file này
+│   │   │   ├── StationMap.web.tsx  # Bản đồ trình duyệt bằng React Leaflet và nền OpenStreetMap
+│   │   │   ├── StationMarker.tsx  # Nhãn trạm trên bản đồ (màu + ký hiệu + độ ngập, mờ nếu ngoài 2 km)
+│   │   │   ├── StationMarker.web.tsx  # Nhãn trạm trên bản đồ web (giống bản điện thoại)
+│   │   │   ├── UserLocationDot.web.tsx  # Vẽ vị trí người dùng trên bản web; Android vẽ qua buildMapScene
+│   │   │   └── WebMapController.web.tsx  # Chuyển lệnh thu phóng và di chuyển của màn hình sang Leaflet
+│   │   ├── overview/  # Màn Tổng quan
+│   │   │   └── SystemSummaryCard.tsx  # Tóm tắt toàn hệ thống: số trạm theo từng mức
+│   │   ├── settings/  # Màn Cài đặt
+│   │   │   └── FollowedStationRow.tsx  # 1 dòng trạm đang theo dõi trong màn Cài đặt
+│   │   └── station/  # Mảnh hiển thị thông tin một trạm
+│   │       ├── ConnectionBadge.tsx  # Nhãn kết nối: Online / Chậm / Offline
+│   │       ├── FloodLevelBadge.tsx  # Nhãn mức ngập (màu + ký hiệu + chữ)
+│   │       ├── FollowButton.tsx  # Nút Theo dõi / Bỏ theo dõi trạm
+│   │       ├── ForecastBox.tsx  # Ô Sau 5 phút cạnh độ ngập; thiếu hoặc cũ thì không hiện số dự báo
+│   │       ├── LastUpdateText.tsx  # Dòng "Cập nhật ... trước" / "Dữ liệu đã cũ"
+│   │       ├── SensorHistoryCard.tsx  # Thẻ biểu đồ lịch sử 1 giờ / 24 giờ / 7 ngày + nút Xuất CSV (FR-07)
+│   │       ├── SensorMetricsCard.tsx  # Thẻ thông số đo: lượng mưa, cường độ mưa, triều, nhiệt độ... (chỉ hiện ô trạm có gửi)
+│   │       ├── StationListItem.tsx  # Một dòng trong danh sách trạm
+│   │       ├── StationLocationCard.tsx  # Thẻ tọa độ + bán kính ảnh hưởng
+│   │       ├── StationModelCard.tsx  # Thẻ công thức dự đoán riêng của trạm + các phiên bản (trống nếu trạm chưa có)
+│   │       ├── StationPickerBar.tsx  # Thanh chọn trạm cuộn ngang
+│   │       └── WaterLevelCard.tsx  # Thẻ độ ngập (chữ to nhất), 3 ngưỡng, mức ngập, kết nối
+│   ├── config/  # Cấu hình — muốn chỉnh thông số thì vào đây
+│   │   └── appConfig.ts  # Cấu hình chung: địa chỉ backend, demo, chu kỳ tải lại, bán kính 2 km
+│   ├── constants/  # Hằng số: màu, nhãn, danh sách lựa chọn
+│   │   ├── appColors.ts  # Bảng màu chung của app
+│   │   ├── connectionStateStyles.ts  # Màu, chữ của trạng thái kết nối
+│   │   ├── floodLevelStyles.ts  # Màu, ký hiệu, chữ của từng mức ngập
+│   │   ├── historyRanges.ts  # Các khoảng xem lịch sử: 1 giờ, 24 giờ, 7 ngày
+│   │   ├── mapGestureText.ts  # Chữ hướng dẫn chọn điểm: "chạm giữ" (điện thoại) / "bấm chuột phải" (laptop)
+│   │   ├── modelVariables.ts  # Nhãn và thứ tự biến công thức; V là thoát nước mm/5 phút ở bản ổ D
+│   │   └── sensorMetrics.ts  # Danh sách chỉ số đo, đơn vị và số lẻ cho thẻ thông số và biểu đồ
+│   ├── demo/  # Dữ liệu mẫu cho CHẾ ĐỘ DEMO (không cần mạng)
+│   │   ├── demoNearby.ts  # "Quanh bạn" mẫu
+│   │   ├── demoRouteCheck.ts  # Kiểm tra tuyến mẫu
+│   │   ├── demoSensorHistory.ts  # Lịch sử đo mẫu (giống gói tin A01, A02)
+│   │   ├── demoStations.ts  # Trạm mẫu cho chế độ demo (số đo giống gói tin A01, A02)
+│   │   ├── getDemoResponse.ts  # "Máy chủ giả" cho chế độ demo
+│   │   └── startDemoRealtime.ts  # Giả lập realtime cho chế độ demo
+│   ├── hooks/  # Hàm useXxx tái sử dụng
+│   │   ├── useAutoRefresh.ts  # Tải dữ liệu + tự tải lại định kỳ, không hiện nhầm dữ liệu trạm cũ
+│   │   ├── useCurrentLocation.ts  # Xin quyền và lấy vị trí; trả lỗi dễ hiểu hoặc vị trí mẫu khi demo
+│   │   ├── useNearbyFlooding.ts  # Tải "Quanh bạn", tự tải lại khi có dữ liệu mới
+│   │   └── useShowOnboardingOnce.ts  # Lần đầu mở app → chuyển sang màn Giới thiệu
+│   ├── navigation/  # Hàm chuyển màn dùng chung
+│   │   ├── openStationDetail.ts  # Mở màn chi tiết của một trạm
+│   │   └── openStationOnMap.ts  # Mở tab Bản đồ và bay tới một trạm
+│   ├── notifications/  # Thông báo trên điện thoại
+│   │   ├── configureNotifications.ts  # Thiết lập xử lý thông báo cục bộ và kênh Android
+│   │   ├── requestNotificationPermission.ts  # Xin quyền gửi thông báo
+│   │   ├── showFloodAlertNotification.ts  # Hiện 1 thông báo cảnh báo ngập trên điện thoại
+│   │   ├── useNotificationPermissionStatus.ts  # Đọc trạng thái quyền thông báo của hệ điều hành
+│   │   └── useOpenStationFromNotification.ts  # Chạm thông báo → mở đúng trạm
+│   ├── state/  # KHO DỮ LIỆU DÙNG CHUNG cho mọi màn (React Context)
+│   │   ├── AppProviders.tsx  # Gộp các kho dữ liệu dùng chung
+│   │   ├── FavoritesProvider.tsx  # Lưu danh sách mã trạm theo dõi bằng AsyncStorage
+│   │   ├── NotificationSettingsProvider.tsx  # Lưu cài đặt bật tắt thông báo trên thiết bị
+│   │   ├── RealtimeProvider.tsx  # Nhận Socket.IO hoặc dữ liệu demo; lưu cảnh báo tăng mức trong phiên mở app
+│   │   └── StationsProvider.tsx  # Tải trạm định kỳ, gộp số đo realtime và tải lại khi nối lại
+│   ├── storage/  # Lưu dữ liệu nhỏ trên điện thoại
+│   │   └── onboardingStorage.ts  # Ghi nhớ đã xem màn giới thiệu chưa
+│   ├── types/  # Kiểu dữ liệu (TypeScript) — mỗi file 1 kiểu
+│   │   ├── ConnectionState.ts  # Kiểu dữ liệu: trạng thái kết nối
+│   │   ├── FloodedRoad.ts  # Kiểu 1 đoạn đường bị ngập
+│   │   ├── FloodLevel.ts  # Kiểu dữ liệu: mức ngập (normal → critical)
+│   │   ├── FloodThresholds.ts  # Kiểu 3 ngưỡng ngập
+│   │   ├── LatLng.ts  # Kiểu dữ liệu: một tọa độ
+│   │   ├── NearbyFlooding.ts  # Kiểu kết quả "Quanh bạn"
+│   │   ├── RealtimeFloodEvent.ts  # Kiểu 1 cảnh báo realtime
+│   │   ├── RouteCheckResult.ts  # Kiểu dữ liệu: kết quả kiểm tra tuyến
+│   │   ├── SensorReading.ts  # Kiểu một lần đo sau khi chuyển từ JSON sang dữ liệu app
+│   │   ├── Station.ts  # Kiểu 1 trạm
+│   │   └── StationModel.ts  # Kiểu một phiên bản hệ số và số liệu đánh giá mô hình
+│   └── utils/  # Hàm tính toán / định dạng nhỏ — mỗi file 1 hàm
+│       ├── circleBoundsPoints.ts  # 4 điểm mép vòng tròn (để thu/phóng vừa vòng 2 km)
+│       ├── describeLocationError.ts  # Đổi lỗi lấy vị trí thành câu dễ hiểu (vì sao + làm gì)
+│       ├── describeNearbyCenter.ts  # Câu mô tả đang xem quanh đâu
+│       ├── distanceInMeters.ts  # Khoảng cách giữa 2 tọa độ (m)
+│       ├── distanceToRouteInMeters.ts  # Khoảng cách từ 1 điểm tới tuyến đường (m)
+│       ├── filterStations.ts  # Lọc trạm: tất cả / đang ngập / theo dõi / mất kết nối
+│       ├── findUnreliableStationsNearRoute.ts  # Tìm trạm mất kết nối nằm gần tuyến đường
+│       ├── floodLevelRank.ts  # Thứ hạng mức ngập để so sánh
+│       ├── formatClockTime.ts  # Hiển thị giờ:phút (giờ Việt Nam)
+│       ├── formatDateTime.ts  # Hiển thị giờ:phút ngày/tháng/năm
+│       ├── formatDayAndTime.ts  # Hiển thị ngày/tháng giờ:phút (trục biểu đồ)
+│       ├── formatDistance.ts  # Hiển thị khoảng cách: "850 m", "2.3 km"
+│       ├── formatModelFormula.ts  # Viết công thức thành 1 dòng chữ
+│       ├── formatModelNumber.ts  # Viết 1 hệ số cho dễ đọc
+│       ├── formatQuickReadings.ts  # Tóm tắt thoát nước, mưa và thủy triều cho thẻ trạm; bỏ trường thiếu
+│       ├── formatSensorValue.ts  # Hiển thị số đo + đơn vị; thiếu → "Chưa có dữ liệu"
+│       ├── formatTimeAgo.ts  # Hiển thị "2 phút trước", "3 ngày trước"
+│       ├── getStationMarkerLook.ts  # Màu + chữ của nhãn trạm (dùng chung điện thoại và web)
+│       ├── getWaterTrend.ts  # So dự báo với hiện tại theo ngưỡng 0,2 cm để ghi dâng, rút hoặc ổn định
+│       ├── isOutsideNearby.ts  # Trạm có nằm ngoài vòng 2 km không
+│       ├── isStationDataFresh.ts  # Trạm còn dữ liệu mới không (online/chậm)
+│       ├── listRoadNames.ts  # Tên các đường bị ngập quanh 1 trạm
+│       ├── mergeLiveStations.ts  # Gộp dữ liệu realtime vào danh sách trạm
+│       ├── saveCsvFile.ts  # Xuất CSV trên điện thoại: mở bảng Chia sẻ của máy
+│       ├── saveCsvFile.web.ts  # Xuất CSV trên trình duyệt: tải file .csv về máy
+│       ├── searchStations.ts  # Tìm trạm theo tên/mã, gõ không dấu được
+│       ├── shouldRaiseFloodAlert.ts  # Có nên báo động không (mức ngập tăng)
+│       ├── showAlert.ts  # Hiện hộp thông báo, chạy được cả điện thoại lẫn trình duyệt
+│       ├── sortModelVariables.ts  # Sắp các biến của công thức theo thứ tự dễ đọc
+│       ├── sortStations.ts  # Sắp xếp trạm: tên / mực nước / mới nhất / gần nhất
+│       ├── splitSeriesAtGaps.ts  # Cắt đường biểu đồ ở chỗ thiếu dữ liệu
+│       ├── toChartPoints.ts  # Số đo → điểm vẽ biểu đồ (bỏ giá trị thiếu)
+│       ├── toFloodAlertEvent.ts  # Tạo 1 cảnh báo từ trạm vừa tăng mức ngập
+│       ├── toNumberOrNull.ts  # Đọc số an toàn: không phải số → null
+│       ├── toReadingsCsv.ts  # Lịch sử đo → nội dung file CSV (chỉ cột trạm có gửi, ô trống = không có số)
+│       └── toVietnamTime.ts  # Đổi giờ máy chủ (UTC) sang giờ Việt Nam
+├── .env.example  # Mẫu cấu hình: địa chỉ backend, bật/tắt chế độ demo
+├── .gitignore  # Những file KHÔNG đưa lên Git (node_modules, .env.local...)
+├── .npmrc  # Bắt npm dừng lại nếu máy dùng sai phiên bản Node
+├── .nvmrc  # Phiên bản Node cần dùng: 24
+├── AGENTS.md  # Ghi chú của mẫu Expo cho công cụ AI viết code (không ảnh hưởng app)
+├── app.json  # Cấu hình app Expo: tên, biểu tượng, quyền vị trí, thông báo
+├── eas.json  # Hai cấu hình build APK thật và APK demo; khai báo API và DEMO_MODE lúc build
+├── expo-env.d.ts  # Giúp TypeScript hiểu kiểu dữ liệu của Expo (tự tạo, không sửa)
+├── metro.config.js  # Cấu hình đóng gói mặc định của Expo
+├── package-lock.json  # Khóa đúng phiên bản thư viện (tự tạo, không sửa)
+├── package.json  # Danh sách thư viện và lệnh chạy (npm start...)
+├── react-native.config.js  # Tắt liên kết react-native-maps trên Android; iOS vẫn dùng thư viện này
+├── README.md  # Hướng dẫn chạy, cấu trúc mã nguồn và giới hạn của bản app này
+├── SPEC.md  # Đặc tả tham khảo; cần đối chiếu mã nguồn khi yêu cầu thay đổi
+└── tsconfig.json  # Cấu hình TypeScript, khai báo @/ = thư mục src/
 ```
 
-> Ký hiệu **★** đánh dấu các file của phần Bản đồ, phần nổi bật nhất của app.
-> File có đuôi **`.web.tsx`** là bản dành cho trình duyệt. Expo tự chọn: chạy trên điện thoại thì dùng `StationMap.tsx`, chạy trên laptop thì dùng `StationMap.web.tsx`. Hai bản nhận cùng dữ liệu nên trạm hiện giống nhau.
-> Ghi chú: `@/` trong lệnh `import` nghĩa là thư mục `src/`. Ví dụ `@/utils/formatDistance` là file `src/utils/formatDistance.ts`.
+### Đọc và sửa code theo luồng
+
+1. `src/app/_layout.tsx` và `src/state/AppProviders.tsx`: khởi tạo app và dữ liệu dùng chung.
+2. `src/app/(tabs)/index.tsx`: màn Bản đồ ghép vị trí, trạm, Quanh bạn và kiểm tra tuyến.
+3. `src/api/requestJson.ts` → `src/api/stations/getStationList.ts` → `src/api/mappers/toStation.ts`: gọi API và chuyển JSON thành dữ liệu giao diện.
+4. `src/state/RealtimeProvider.tsx` → `src/state/StationsProvider.tsx`: nhận số đo mới và cập nhật trạm.
+5. `src/app/station/[nodeId].tsx`: trang chi tiết dùng các thẻ ở `src/components/station/`.
+
+### Chọn đúng bản đồ theo nền tảng
+
+| Nền tảng | File bắt đầu | Cách vẽ |
+|---|---|---|
+| Android | `src/components/map/StationMap.android.tsx` | WebView; `android/buildMapScene.ts` tạo các lớp vẽ, `android/mapHtml.ts` điều khiển Leaflet |
+| iOS | `src/components/map/StationMap.tsx` | react-native-maps và các thành phần Circle/Marker/Polyline |
+| Trình duyệt | `src/components/map/StationMap.web.tsx` | React Leaflet và các file `.web.tsx` |
+
+Trong bản Android, hình tròn, nhãn và tuyến được dựng qua `buildMapScene.ts`; sửa riêng `FloodZoneCircle.tsx` hoặc `RouteLines.tsx` không đổi cách vẽ Android. Leaflet JS/CSS đóng gói trong `leafletBundle.ts`, nhưng ảnh nền bản đồ vẫn tải qua Internet. Khi đổi Leaflet hoặc `leafletMapStyles.css`, chạy `node scripts/buildLeafletBundle.js` trong thư mục app rồi build lại APK.
 
 ---
 
@@ -835,7 +848,7 @@ src/app/station/[nodeId].tsx
 | Hình dạng đường lấy từ OpenStreetMap (dịch vụ Overpass miễn phí) | Lỗi hoặc quá tải thì app vẽ **vòng tròn vùng ảnh hưởng** thay cho tô màu đường, và ghi chú trong thẻ "Quanh bạn" |
 | Chưa có thông báo đẩy (Push) | Thông báo trên máy và dải cảnh báo chỉ có khi app đang chạy |
 | Không có tài khoản | Trạm theo dõi, cài đặt thông báo lưu trên từng máy; đổi máy phải chọn lại |
-| **Dự báo ở trạm thật phụ thuộc nhóm IoT** | Trạm tự tính dự báo và V rồi gửi lên; app chỉ hiển thị. Máy chủ chỉ học công thức khi có ít nhất ~2,5 giờ dữ liệu lúc đường ngập **có V**. Trạm ảo `TEST-...` luôn có dự báo (dữ liệu mô phỏng, không đưa vào báo cáo) |
+| **Dự báo ở trạm thật phụ thuộc nhóm IoT** | Trạm tự tính dự báo và V rồi gửi lên; app chỉ hiển thị. Máy chủ cần tối thiểu 30 cặp hợp lệ có V theo cấu hình mặc định, dữ liệu đủ biến thiên và MAE ứng viên tốt hơn tham chiếu; chạy đủ giờ không bảo đảm học thành công. Trạm ảo `TEST-...` luôn có dự báo (dữ liệu mô phỏng, không đưa vào báo cáo) |
 | Cách đo V chưa rõ | Đã chốt (29/10): độ ngập = độ sâu nước trên mặt đường, mưa = mưa trong 5 phút, V = thoát nước mm/5 phút. Còn chờ nhóm IoT nói V đo/tính thế nào (xem `IOT_DATA_FORMAT.md` của backend, mục 10) |
 | Vị trí trên laptop | Trình duyệt đoán vị trí qua Wi-Fi, có thể lệch; chuột phải lên bản đồ để chọn đúng chỗ |
 
@@ -848,7 +861,7 @@ src/app/station/[nodeId].tsx
 | `npm install` rất lâu hoặc báo lỗi `EPERM` / `EBUSY` | Code đang nằm trong thư mục đồng bộ (OneDrive, Google Drive, iCloud...). Chép ra `D:\Projects\` (Windows) hoặc `~/Projects/` (macOS / Linux) rồi cài lại |
 | 🪟 Gõ `npm` / `npx` báo `...cannot be loaded because running scripts is disabled on this system` | Windows đang chặn chạy script. Gõ `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, chọn `Y`, rồi gõ lại lệnh |
 | `npm install` báo lỗi `EBADENGINE` / `Unsupported engine` | Node đang là bản không được hỗ trợ (vd. 25). Đổi sang Node 24 LTS theo **Bước 1** (Linux / máy có nvm: `nvm install 24` rồi `nvm use 24`), **tắt hẳn terminal mở lại**, xóa thư mục `node_modules`, chạy lại `npm install` |
-| `npm install` báo "N high severity vulnerabilities" | Bình thường với dự án Expo, phần lớn nằm ở công cụ chạy trên máy tính, không vào app. **Không chạy `npm audit fix --force`**: lệnh này đổi phiên bản thư viện và làm hỏng app |
+| `npm install` báo "N high severity vulnerabilities" | Chạy `npm audit` để xem gói bị ảnh hưởng; không coi cảnh báo là vô hại chỉ vì app vẫn chạy. Tránh tự chạy `npm audit fix --force` vì có thể đổi phiên bản không tương thích |
 | 🍎🐧 `npm install` báo `EACCES` / `permission denied` | **Đừng dùng `sudo npm`.** Đứng trong thư mục project gõ `sudo chown -R $(whoami) ~/.npm .` rồi cài lại |
 | 🍎🐧 `node` hoặc `nvm` báo `command not found` ngay sau khi cài | Tắt hẳn terminal, mở cửa sổ mới. Vẫn lỗi với nvm thì gõ `source ~/.bashrc` (Linux) hoặc `source ~/.zshrc` (macOS) |
 | 🍎 `npx expo start` báo `EMFILE: too many open files` | Cài Watchman để Expo theo dõi file hiệu quả hơn: `brew install watchman` (cần có Homebrew: brew.sh) |
@@ -890,3 +903,7 @@ src/app/station/[nodeId].tsx
 - [ ] Sạc đầy điện thoại, tắt thông báo của các app khác.
 
 > 🔒 **Bảo mật:** không đưa lên Git hoặc gửi cho người khác file `.env` của backend và các file `*.tar.gz`, `*.archive.gz` của máy chủ cũ. Chúng chứa mật khẩu thật.
+
+## Kết quả rà soát tài liệu ngày 30 tháng 10 năm 2026
+
+App ổ D và backend ổ D đã qua `npm run typecheck` trong lần rà soát README ngày 30/10/2026. Chưa build lại APK hoặc kiểm thử điện thoại trong lần sửa tài liệu này. Cả hai package app chưa khai báo script `lint`; `npm run lint` hiện không có lệnh để chạy. Cây thư mục và liên kết nội bộ đã được đối chiếu file thực tế.

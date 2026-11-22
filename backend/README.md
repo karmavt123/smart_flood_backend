@@ -413,6 +413,11 @@ Chọn cách tổ chức này vì:
 
 ## 6. Các quy tắc tính toán
 
+**Chi tiết cần đọc đúng theo code:** `toTrainingSamples.ts` bỏ cặp khi **cả H(t) và H(t+5) đều ≤ 0**, nhưng giữ cặp bắt đầu ngập. Phải có đủ H, V, R, S; V là `drain_mm_5min`, không dùng `rise_rate_mm_min` thay thế. `fitLinearModel.ts` hiện **không ép hệ số V âm**. Mốc khoảng 2,5 giờ chỉ là ước lượng thu đủ cặp khi gửi đều 5 phút/lần, không bảo đảm học ra mô hình.
+
+`trainNodeModel.ts` so MAE của mô hình ứng viên trên phần dữ liệu mới nhất với mô hình cũ hoặc dự báo giữ nguyên H. Nếu tốt hơn, code học lại trên toàn bộ mẫu rồi lưu hệ số cuối; MAE/RMSE/R² được lưu là của ứng viên ở bước kiểm tra, không phải lần đánh giá độc lập của bộ hệ số cuối.
+
+
 Tất cả nằm ở [`src/config/floodRules.ts`](src/config/floodRules.ts). Muốn đổi thì sửa ở đó.
 
 | Quy tắc | Giá trị mặc định |
@@ -433,218 +438,220 @@ Tất cả nằm ở [`src/config/floodRules.ts`](src/config/floodRules.ts). Mu�
 
 ## 7. Cây thư mục
 
-Quy ước giống app: **mỗi file làm đúng 1 việc, tên file nói luôn việc đó**. ★ = file quan trọng nên đọc trước.
+Đối chiếu file thực tế ngày 30/10/2026. Chú thích sau `#` mô tả trách nhiệm của file. Không liệt kê thư viện `node_modules/`, dữ liệu chạy `data/`, kết quả biên dịch `dist/` hoặc cấu hình bí mật `.env`.
 
-```
-smartflood-backend/
-├── .dockerignore                             # Những file không chép vào image Docker
-├── .env.example                              # Mẫu cấu hình khi chạy thử trên laptop
-├── .env.production.example                   # Mẫu cấu hình máy chủ (mật khẩu DB, MQTT, khóa admin)
-├── .gitignore                                # Những file KHÔNG đưa lên Git (.env, node_modules, data/)
-├── .nvmrc                                    # Phiên bản Node cần dùng: 24
-├── Dockerfile                                # Đóng gói backend thành image Docker
-├── IOT_DATA_FORMAT.md                        # ★ Đặc tả JSON trạm gửi lên + hệ số máy chủ gửi xuống — đưa cho bên IoT
-├── README.md                                 # Bạn đang đọc file này
-├── docker-compose.yml                        # ★ Chạy trên máy chủ: PostgreSQL + Mosquitto + backend
-├── package-lock.json                         # Khóa đúng phiên bản thư viện (tự tạo, không sửa)
-├── package.json                              # Danh sách thư viện + lệnh chạy (npm run dev...)
-├── tsconfig.build.json                       # Cấu hình dịch TypeScript → dist/ để chạy trên máy chủ
-├── tsconfig.json                             # Cấu hình TypeScript (kiểm tra lỗi kiểu)
-├── examples/
-│   ├── import-sample.csv                     # Ví dụ file CSV để nhập dữ liệu cũ
-│   ├── import-sample.json                    # Ví dụ file JSON để nhập dữ liệu cũ
-│   ├── model-message.example.json            # ★ Ví dụ tin hệ số máy chủ gửi xuống trạm (topic .../model)
-│   ├── node-message.example.json             # ★ Ví dụ gói tin bản 3.1 của trạm A01 (đã có công thức)
-│   ├── node-message.minimal.json             # Ví dụ tối thiểu: trạm mới lắp, chưa có công thức
+```text
+backend/
+├── examples/  # Nhóm examples
+│   ├── import-sample.csv  # Ví dụ file CSV để nhập dữ liệu cũ
+│   ├── import-sample.json  # Ví dụ file JSON để nhập dữ liệu cũ
+│   ├── model-message.example.json  # Ví dụ tin hệ số máy chủ gửi xuống trạm (topic .../model)
+│   ├── node-message.example.json  # Ví dụ gói tin bản 3.1 của trạm A01 (đã có công thức)
+│   ├── node-message.minimal.json  # Ví dụ tối thiểu: trạm mới lắp, chưa có công thức
 │   ├── node-message.old-format.example.json  # Ví dụ tin nhắn kiểu cũ (bản 1.0) — vẫn nhận
-│   └── node-message.v2.example.json          # Ví dụ gói tin bản 2.0 (26/10) — vẫn nhận
-├── mosquitto/
-│   ├── acl                                   # Quyền MQTT: trạm ghi số đo + đọc hệ số, backend thì ngược lại
-│   └── mosquitto.conf                        # Cấu hình broker MQTT (bắt buộc đăng nhập)
-├── public/
-│   └── admin/
-│       ├── admin.css                         # Trang admin: màu sắc, bố cục
-│       ├── admin.js                          # ★ Trang admin: xem trạm, sửa vị trí/ngưỡng, công thức + Học lại ngay, tin nhắn lỗi, gửi thử
-│       └── index.html                        # Trang admin: khung giao diện
-├── scripts/
-│   ├── fakeNodePublisher.ts                  # GIẢ LẬP 2 TRẠM TEST-A01, A02: gửi gói tin 3.1, nhận hệ số máy chủ gửi xuống (npm run fake-node)
-│   ├── importReadings.ts                     # NHẬP DỮ LIỆU CŨ từ file .json/.jsonl/.csv (npm run import)
-│   └── sql/xoa_du_lieu_cu_v3_1.sql           # Xóa dữ liệu cũ trước khi dùng gói tin 3.1 (chạy TAY 1 lần, giữ danh sách trạm)
-├── sql/
-│   ├── 001_create_tables.sql                 # ★ Tạo 4 bảng: nodes, readings, node_models, ingest_errors
-│   ├── 002_iot_packet_v2.sql                 # Thêm cột lượng mưa + cường độ mưa cho gói tin bên IoT (26/10)
-│   ├── 003_server_retraining.sql             # Gói tin 3.0 (tốc độ dâng) + máy chủ học lại: thêm cột, bảng nhật ký học (28/10)
-│   └── 004_drain_rate.sql                    # Gói tin 3.1: thêm cột drain_mm_5min (V = tốc độ thoát nước) (29/10)
-└── src/
-    ├── config/
-    │   ├── appConfig.ts                      # Toàn bộ cấu hình, đọc từ file .env
-    │   ├── floodRules.ts                     # Ngưỡng mặc định khi node mới xuất hiện (cm nước trên mặt đường). Admin sửa riêng từng...
-    │   ├── modelRules.ts                     # Công thức bản 3.1: biến H, V, R, S, dự báo 5 phút, topic gửi hệ số
-    │   └── resolveAdminKey.ts                # Lấy khóa admin; máy chủ thật bắt buộc khóa ≥ 16 ký tự
-    ├── db/
-    │   ├── Database.ts                       # "Ổ CẮM" CƠ SỞ DỮ LIỆU — backend chỉ dùng 3 hàm này, nên chạy được với 2 loại DB:
-    │   ├── connectPostgres.ts                # Kết nối tới PostgreSQL thật bằng chuỗi DATABASE_URL (dùng trên máy chủ).
-    │   ├── createDatabase.ts                 # Chọn loại DB: có DATABASE_URL → PostgreSQL thật; để trống → PostgreSQL nhúng để chạy...
-    │   ├── openEmbeddedDatabase.ts           # Mở PostgreSQL NHÚNG (PGlite) — chạy ngay trong backend, KHÔNG cần cài PostgreSQL.
-    │   ├── runMigrations.ts                  # Tạo/cập nhật bảng khi khởi động (chạy các file sql/ chưa chạy)
-    │   └── sharedDatabase.ts                 # Giữ 1 kết nối DB dùng chung cho cả backend: db().query(...)
-    ├── domain/
-    │   ├── compareFloodLevels.ts             # Trả về mức nặng hơn trong 2 mức. Ví dụ worseFloodLevel('warning', 'critical') = 'crit...
-    │   ├── getConnectionState.ts             # TÍNH TRẠNG THÁI KẾT NỐI từ lần cuối có dữ liệu và chu kỳ gửi của node.
-    │   ├── getFloodLevel.ts                  # XẾP MỨC NGẬP từ độ sâu (cm) và 3 ngưỡng của node.
-    │   ├── getInfluenceRadius.ts             # Bán kính vùng ảnh hưởng (m) theo mức ngập; dữ liệu đã cũ thì luôn 0 (không vẽ).
-    │   ├── isFloodInfoUsable.ts              # Dữ liệu ngập của node còn đủ mới để VẼ VÙNG NGẬP và dùng khi KIỂM TRA TUYẾN không?
-    │   └── isFloodingLevel.ts                # Mức này có tính là "đang ngập" không (từ Cảnh báo trở lên).
-    ├── era/                                  # Cầu nối E-Ra: máy chủ tự nghe broker E-Ra (README mục 2b)
-    │   ├── createEraCollector.ts             # Gom các giá trị lẻ từ E-Ra thành 1 lần đo, tự tính tốc độ dâng
-    │   ├── eraStatus.ts                      # Tình trạng cầu nối E-Ra — API /api/v1/health đọc từ đây
-    │   ├── parseEraFieldMap.ts               # Đọc ERA_FIELD_MAP: trường E-Ra nào là ngập / mưa / triều, nhân bao nhiêu
-    │   ├── readEraValues.ts                  # Lấy các số đo từ 1 tin trên broker E-Ra (3rd party JSON / config value)
-    │   ├── startEraBridge.ts                 # ★ Kết nối broker E-Ra, nghe gateway, lưu số đo qua handleNodeMessage
-    │   └── startEraBridgeFromConfig.ts       # Bật cầu nối nếu .env có ERA_GATEWAY_TOKEN, kiểm tra cấu hình trước
-    ├── geo/
-    │   ├── clipPathToCircle.ts               # Cắt 1 con đường theo hình tròn (giữ phần nằm trong vùng ngập)
-    │   ├── distanceInMeters.ts               # Khoảng cách theo đường chim bay giữa 2 điểm (mét), công thức haversine.
-    │   ├── distanceToPathInMeters.ts         # Khoảng cách ngắn nhất (mét) từ 1 điểm tới 1 đường gấp khúc (vd tuyến đường đi).
-    │   ├── toIsoString.ts                    # Đổi thời gian từ DB (Date hoặc chuỗi) sang chuỗi ISO chuẩn "2026-10-25T07:00:00.000Z"...
-    │   └── toLocalMeters.ts                  # Đổi tọa độ sang (x, y) tính bằng MÉT so với 1 điểm gốc — coi mặt đất là phẳng.
-    ├── http/
-    │   ├── HttpError.ts                      # Lỗi trả về cho app kèm mã HTTP, vd `throw new HttpError(404, 'Không có node này')`.
-    │   ├── createHttpApp.ts                  # Tạo ứng dụng web: CORS, JSON, gắn các API + trang /admin
-    │   ├── handleHttpError.ts                # XỬ LÝ LỖI CHUNG cho mọi API: luôn trả JSON dạng { "error": "câu tiếng Việt" }.
-    │   ├── limitRequestsPerMinute.ts         # GIỚI HẠN SỐ LẦN GỌI mỗi phút cho mỗi địa chỉ IP — dùng cho API gọi ra dịch vụ ngoài (...
-    │   ├── readQueryNumber.ts                # Đọc 1 tham số số trên URL (?lat=10.77). Thiếu thì dùng mặc định; ghi sai hoặc ngoài k...
-    │   └── requireAdminKey.ts                # CHẶN API ADMIN nếu không có đúng khóa. Gửi khóa trong header:  x-admin-key: <ADMIN_AP...
-    ├── ingest/
-    │   ├── IngestRejection.ts                # Lỗi "tin nhắn không hợp lệ" kèm lý do tiếng Việt
-    │   ├── IngestResult.ts                   # Kết quả xử lý 1 tin nhắn của node.
-    │   ├── ParsedNodeMessage.ts              # 1 tin nhắn của node SAU KHI đã kiểm tra hợp lệ và chuẩn hóa — sẵn sàng lưu vào DB.
-    │   ├── describeSchemaIssues.ts           # Đổi lỗi kiểm tra dữ liệu của thư viện zod thành câu tiếng Việt dễ hiểu.
-    │   ├── handleNodeMessage.ts              # ★ XỬ LÝ 1 TIN NHẮN NODE: kiểm tra → lưu → đẩy realtime
-    │   ├── nodeMessageSchema.ts              # ★ Khuôn dữ liệu 1 tin nhắn node (trường nào, kiểu gì, khoảng nào)
-    │   ├── parseClockTime.ts                 # Đọc giờ không có ngày node gửi: "14:05:30", "14/05/30"
-    │   ├── parseDateText.ts                  # Đọc ngày node gửi kèm: "2026-10-26" hoặc "26/10/2026"
-    │   ├── parseNodeMessage.ts               # ★ Kiểm tra + đổi đơn vị 1 tin nhắn (mm→cm, m→cm, mm/s→mm/h), sai thì nêu lý do
-    │   ├── parseTimeValue.ts                 # Đọc thời gian dạng ISO 8601 hoặc số Unix (kiểu cũ)
-    │   ├── resolveMeasuredAt.ts              # Chọn thời điểm đo: giờ node (ghép ngày hôm nay nếu chỉ có giờ) hay giờ máy chủ
-    │   └── vietnamTime.ts                    # Ghép ngày + giờ theo giờ Việt Nam (UTC+7)
-    ├── mappers/
-    │   ├── toModelDto.ts                     # Đổi 1 dòng bảng node_models sang dạng gửi cho app.
-    │   ├── toReadingDto.ts                   # Đổi 1 dòng bảng readings sang dạng gửi cho app
-    │   ├── toStationDto.ts                   # Ghép node + lần đo mới nhất + công thức → 1 "trạm" gửi cho app
-    │   └── toTrainingRunDto.ts               # Đổi 1 dòng nhật ký học sang dạng gửi cho trang admin.
-    ├── mqtt/
-    │   ├── getNodeIdFromTopic.ts             # Lấy mã node từ topic MQTT. Quy ước topic: smartflood/nodes/<mã node>/data
-    │   ├── mqttClientHub.ts                  # GIỮ KẾT NỐI MQTT DÙNG CHUNG của backend: vừa NGHE dữ liệu trạm (subscribeNodeMessages),
-    │   ├── mqttStatus.ts                     # Tình trạng kết nối MQTT hiện tại — API /api/v1/health đọc từ đây.
-    │   ├── publishNodeModel.ts               # GỬI HỆ SỐ MỚI XUỐNG TRẠM qua MQTT, topic smartflood/nodes/<id>/model:
-    │   ├── republishLatestServerModels.ts    # MQTT VỪA NỐI (LẠI) → gửi lại công thức mới nhất máy chủ đã học cho từng trạm.
-    │   ├── startEmbeddedBroker.ts            # BẬT 1 BROKER MQTT NHÚNG (thư viện aedes) — chỉ dùng khi chạy thử trên laptop, để khôn...
-    │   ├── subscribeNodeMessages.ts          # Kết nối MQTT, nghe số đo các trạm gửi lên (.../data)
-    │   └── toModelMessage.ts                 # NỘI DUNG TIN NHẮN GỬI HỆ SỐ XUỐNG TRẠM (topic smartflood/nodes/<id>/model), ví dụ:
-    ├── nearby/
-    │   └── buildNearbyResult.ts              # TÌNH HÌNH NGẬP QUANH 1 VỊ TRÍ (màn "Quanh bạn" của app):
-    ├── realtime/
-    │   ├── createRealtimeServer.ts           # Bật Socket.IO trên cùng cổng với API (http://máy-chủ:3000/socket.io/).
-    │   └── realtimeHub.ts                    # Đẩy trạm vừa cập nhật tới mọi app đang mở (station:update)
-    ├── repositories/
-    │   ├── errors/
-    │   │   ├── insertIngestError.ts          # Ghi lại 1 tin nhắn bị từ chối kèm lý do — admin xem ở trang /admin, mục "Tin nhắn lỗi".
-    │   │   └── listIngestErrors.ts           # Các tin nhắn bị từ chối gần nhất (mới nhất trước).
-    │   ├── models/
-    │   │   ├── findLatestNodeModel.ts        # Phiên bản công thức MỚI NHẤT của 1 node (trạm gửi hay máy chủ học đều được); chưa có...
-    │   │   ├── insertNodeModel.ts            # LƯU 1 PHIÊN BẢN CÔNG THỨC node vừa gửi. Node gửi lại phiên bản đã có thì bỏ qua (giữ...
-    │   │   ├── insertServerModel.ts          # LƯU 1 PHIÊN BẢN CÔNG THỨC MÁY CHỦ VỪA HỌC. Số phiên bản = phiên bản lớn nhất hiện có + 1
-    │   │   ├── listLatestServerModels.ts     # Với mỗi node: phiên bản công thức mới nhất, NẾU phiên bản đó do máy chủ học.
-    │   │   ├── listNodeModels.ts             # Tất cả phiên bản công thức của 1 node, từ cũ đến mới (trạm gửi lên + máy chủ học, đán...
-    │   │   ├── markModelApplied.ts           # Trạm gửi số đo có ghi "đang dùng phiên bản X" → đánh dấu phiên bản X đã được trạm áp...
-    │   │   └── markModelPublished.ts         # Ghi lại lúc máy chủ gửi phiên bản này xuống trạm qua MQTT (chỉ ghi lần gửi đầu tiên).
-    │   ├── nodes/
-    │   │   ├── NodeSettings.ts               # Các thông tin admin được đặt cho 1 node (trang /admin → Sửa node). Trường nào không g...
-    │   │   ├── createNode.ts                 # Admin tạo node mới trước khi node gửi dữ liệu. Mã node đã có thì báo lỗi (trả về false).
-    │   │   ├── ensureNodeExists.ts           # Node lạ gửi dữ liệu lần đầu → tự tạo node mới (tên tạm = mã node, chưa có vị trí).
-    │   │   ├── findNodeRecord.ts             # Lấy 1 node theo mã; không có thì trả về null.
-    │   │   ├── listStationRows.ts            # Lấy các node kèm lần đo mới nhất + công thức mới nhất (1 câu SQL)
-    │   │   ├── setNodeLocationIfMissing.ts   # Node gửi kèm tọa độ mà node CHƯA có vị trí thì lưu vào. Đã có vị trí (admin đặt) thì...
-    │   │   ├── touchNodeLastMessage.ts       # Ghi lại "lần cuối máy chủ nhận tin nhắn trực tiếp của node" — dùng để tính online / m...
-    │   │   └── updateNode.ts                 # Admin sửa thông tin node (chỉ sửa những trường có gửi lên). Trả về false nếu không có...
-    │   ├── readings/
-    │   │   ├── insertReading.ts              # LƯU 1 LẦN ĐO. Trả về true nếu lưu mới, false nếu đã có lần đo cùng node + cùng thời điểm
-    │   │   └── listReadings.ts               # LỊCH SỬ ĐO của 1 node trong khoảng [from, to], tối đa `limit` lần đo MỚI NHẤT,
-    │   └── training/
-    │       ├── insertTrainingRun.ts          # Ghi 1 dòng nhật ký học (kể cả lần học không ra công thức mới).
-    │       ├── listNodesToRetrain.ts         # Các node ĐANG HIỆN trên app và có số đo kể từ `since` — lượt tự học mỗi ngày chỉ học...
-    │       ├── listTrainingPairs.ts          # GHÉP CẶP (lúc t → 5 phút sau) từ lịch sử đo của 1 trạm để học
-    │       └── listTrainingRuns.ts           # Nhật ký học gần nhất của 1 node (mới nhất trước).
-    ├── roads/
-    │   ├── fetchRoadsAround.ts               # Lấy hình dạng các con đường quanh 1 điểm từ OpenStreetMap (Overpass)
-    │   └── getFloodedRoadsForStation.ts      # Các đoạn đường bị ngập quanh 1 node (có nhớ tạm 12 giờ)
-    ├── routes/
-    │   ├── admin/
-    │   │   ├── getAdminNodes.ts              # GET /api/v1/admin/nodes — mọi node, kể cả node đã ẩn, kèm tình trạng MQTT (trang admin).
-    │   │   ├── getIngestErrors.ts            # GET /api/v1/admin/ingest-errors?limit=100 — các tin nhắn bị từ chối gần nhất và lý do.
-    │   │   ├── getTrainingRuns.ts            # GET /api/v1/admin/nodes/:nodeId/training-runs?limit=20 — nhật ký các lần máy chủ học...
-    │   │   ├── nodeSettingsSchema.ts         # Khuôn thông tin admin được sửa cho 1 node (mọi trường đều không bắt buộc).
-    │   │   ├── patchAdminNode.ts             # PATCH /api/v1/admin/nodes/:nodeId — sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện node.
-    │   │   ├── postAdminNode.ts              # POST /api/v1/admin/nodes — tạo node mới (khai báo trước tên, vị trí, ngưỡng).
-    │   │   ├── postImportReadings.ts         # POST /api/v1/admin/import  body: { "messages": [ {...}, {...} ] }  (tối đa 5000 tin m...
-    │   │   ├── postRetrainNode.ts            # POST /api/v1/admin/nodes/:nodeId/retrain — nút "Học lại ngay" ở trang admin:
-    │   │   └── postTestMessage.ts            # POST /api/v1/admin/messages  body: { "message": { ...1 tin nhắn giống node gửi... } }
-    │   ├── public/
-    │   │   ├── getHealth.ts                  # GET /api/v1/health — máy chủ còn sống không, DB và MQTT có kết nối không. Dùng để kiể...
-    │   │   ├── getNearby.ts                  # GET /api/v1/nearby?lat=10.77&lng=106.66&radius=2000 — tình hình ngập quanh 1 vị trí (...
-    │   │   ├── getStation.ts                 # GET /api/v1/stations/:nodeId — 1 trạm.
-    │   │   ├── getStationModels.ts           # GET /api/v1/stations/:nodeId/models — các phiên bản công thức của trạm, từ cũ đến mới...
-    │   │   ├── getStationReadings.ts         # GET /api/v1/stations/:nodeId/readings?hours=24&limit=1000 — lịch sử đo để vẽ biểu đồ.
-    │   │   ├── getStations.ts                # GET /api/v1/stations — danh sách trạm đang hoạt động kèm tình trạng mới nhất (app tải...
-    │   │   └── postRouteCheck.ts             # POST /api/v1/route/check  body: { "start": {latitude, longitude}, "end": {latitude, l...
-    │   ├── registerAdminRoutes.ts            # CÁC API ADMIN — phải gửi header x-admin-key đúng ADMIN_API_KEY. Trang /admin gọi các...
-    │   └── registerPublicRoutes.ts           # CÁC API CÔNG KHAI cho app — chỉ đọc, không cần đăng nhập.
-    ├── routing/
-    │   ├── FloodZone.ts                      # 1 vùng cần tránh khi đi đường: tâm là node đang ngập, bán kính = vùng ảnh hưởng + vùn...
-    │   ├── checkRoute.ts                     # KIỂM TRA TUYẾN ĐƯỜNG A → B có đi qua vùng ngập không, và tìm tuyến tránh nếu có. Cách...
-    │   ├── fetchOsrmRoutes.ts                # HỎI DỊCH VỤ CHỈ ĐƯỜNG OSRM: đi qua lần lượt các điểm `points` (điểm đi, [điểm trung g...
-    │   ├── findActiveFloodZones.ts           # Các vùng ngập ĐANG CÓ HIỆU LỰC: node có vị trí, dữ liệu còn mới, từ mức Cảnh báo trở...
-    │   ├── findFloodZonesOnPath.ts           # Những vùng ngập mà tuyến đường `path` đi xuyên qua (khoảng cách từ node tới tuyến < b...
-    │   ├── formatRouteLabels.ts              # "850 m" hoặc "3,2 km".
-    │   └── makeDetourWaypoints.ts            # TẠO 2 ĐIỂM ĐI VÒNG quanh 1 vùng ngập: lệch sang 2 bên của hướng đi (vuông góc với đườ...
-    ├── services/
-    │   └── loadStations.ts                   # LẤY DANH SÁCH TRẠM đã tính sẵn tình trạng (dùng cho app, trang admin, kiểm tra tuyến,...
-    ├── training/
-    │   ├── TrainingSample.ts                 # 1 MẪU HỌC: số đo lúc t → độ ngập thật lúc t+5 phút.
-    │   ├── fitLinearModel.ts                 # HỌC HỆ SỐ HỒI QUY TUYẾN TÍNH, KÉO VỀ GẦN HỆ SỐ CŨ (đúng ý "dùng hệ số cũ của trạm + m...
-    │   ├── measureErrors.ts                  # ĐO SAI SỐ của 1 cách đoán trên các mẫu (đáp án = độ ngập thật lúc t+5 phút).
-    │   ├── msUntilNextVietnamTime.ts         # Còn bao nhiêu mili-giây nữa tới HH:MM (giờ Việt Nam) lần kế tiếp. Đúng HH:MM rồi thì...
-    │   ├── predictWithCoefficients.ts        # Ĥ(t+5) = a0 + a1·H + a2·V + a3·R + a4·S (mm). Âm thì coi là 0 — nước không thể sâu dư...
-    │   ├── scheduleDailyRetraining.ts        # TỰ HỌC LẠI MỖI NGÀY vào giờ `timeText` ("00:30" = 0 giờ 30 đêm, giờ Việt Nam).
-    │   ├── solveLinearSystem.ts              # GIẢI HỆ PHƯƠNG TRÌNH TUYẾN TÍNH A·x = b (A vuông) bằng khử Gauss, có đổi hàng để trán...
-    │   ├── toCoefficientVector.ts            # Lấy hệ số [a0, aH, aV, aR, aS] từ 1 phiên bản công thức để học tiếp.
-    │   ├── toTrainingSamples.ts              # CHỌN MẪU ĐỂ HỌC (chốt 28/10/2026): chỉ học lúc ĐANG NGẬP.
-    │   ├── trainAllNodes.ts                  # HỌC LẠI CHO MỌI TRẠM có số đo trong N ngày gần nhất, lần lượt từng trạm, in kết quả r...
-    │   └── trainNodeModel.ts                 # ★ MÁY CHỦ HỌC LẠI CÔNG THỨC 1 TRẠM: ghép cặp → học → kiểm tra → lưu → gửi xuống
-    ├── types/
-    │   ├── ConnectionState.ts                # TRẠNG THÁI KẾT NỐI của node (xem quy tắc ở src/config/floodRules.ts):
-    │   ├── FloodLevel.ts                     # MỨC NGẬP — so độ sâu ngập với 3 ngưỡng của node:
-    │   ├── FloodedRoad.ts                    # 1 đoạn đường nằm trong vùng ảnh hưởng của 1 node đang ngập — app tô màu theo `level`.
-    │   ├── LatLng.ts                         # Một điểm trên bản đồ: vĩ độ, kinh độ (cùng dạng app dùng).
-    │   ├── NearbyResult.ts                   # KẾT QUẢ "QUANH BẠN" (GET /api/v1/nearby):
-    │   ├── NodeModelRecord.ts                # 1 dòng của bảng `node_models`: 1 phiên bản công thức hồi quy của 1 node.
-    │   ├── NodeRecord.ts                     # 1 dòng của bảng `nodes` đúng như trong cơ sở dữ liệu (tên cột viết kiểu snake_case).
-    │   ├── ReadingRecord.ts                  # 1 dòng của bảng `readings` (1 lần đo). Thời gian có thể là Date hoặc chuỗi tùy cách t...
-    │   ├── RouteCheckResult.ts               # Dạng kết quả kiểm tra tuyến đường gửi cho app
-    │   ├── StationDto.ts                     # Dạng dữ liệu 1 trạm / 1 lần đo / 1 công thức gửi cho app
-    │   └── TrainingRunRecord.ts              # 1 dòng của bảng `model_training_runs`: 1 lần máy chủ học lại công thức cho 1 node.
-    └── server.ts                             # ★ ĐIỂM KHỞI ĐỘNG: nối DB → bật API → nối MQTT → hẹn giờ học lại
+│   └── node-message.v2.example.json  # Ví dụ gói tin bản 2.0 (26/10) — vẫn nhận
+├── mosquitto/  # Nhóm mosquitto
+│   ├── acl  # Quyền MQTT: trạm ghi số đo + đọc hệ số, backend thì ngược lại
+│   └── mosquitto.conf  # Cấu hình broker MQTT (bắt buộc đăng nhập)
+├── public/  # Nhóm public
+│   └── admin/  # Nhóm admin
+│       ├── admin.css  # Trang admin: màu sắc, bố cục
+│       ├── admin.js  # Trang admin: xem trạm, sửa vị trí/ngưỡng, công thức + Học lại ngay, tin nhắn lỗi, gửi thử
+│       └── index.html  # Trang admin: khung giao diện
+├── scripts/  # Nhóm scripts
+│   ├── sql/  # Các tác vụ SQL chạy thủ công, không phải migration tự động
+│   │   └── xoa_du_lieu_cu_v3_1.sql  # XÓA dữ liệu cũ; chỉ dùng sau khi đã sao lưu và quyết định chủ động
+│   ├── fakeNodePublisher.ts  # GIẢ LẬP 2 TRẠM TEST-A01, A02: gửi gói tin 3.1, nhận hệ số máy chủ gửi xuống (npm run fake-node)
+│   └── importReadings.ts  # NHẬP DỮ LIỆU CŨ từ file .json/.jsonl/.csv (npm run import)
+├── sql/  # Nhóm sql
+│   ├── 001_create_tables.sql  # Tạo 4 bảng: nodes, readings, node_models, ingest_errors
+│   ├── 002_iot_packet_v2.sql  # Thêm cột lượng mưa + cường độ mưa cho gói tin bên IoT (26/10)
+│   ├── 003_server_retraining.sql  # Gói tin 3.0 (tốc độ dâng) + máy chủ học lại: thêm cột, bảng nhật ký học (28/10)
+│   └── 004_drain_rate.sql  # Thêm cột drain_mm_5min cho V thoát nước của gói tin 3.1
+├── src/  # Nhóm src
+│   ├── config/  # Nhóm config
+│   │   ├── appConfig.ts  # Đọc biến môi trường cho API, DB, MQTT, E-Ra và lịch học lại
+│   │   ├── floodRules.ts  # Ngưỡng ngập, bán kính ảnh hưởng, chu kỳ trạm và giới hạn đồng hồ
+│   │   ├── modelRules.ts  # Định nghĩa H/V/R/S, đơn vị, ghép cặp và ngưỡng đánh giá mô hình
+│   │   └── resolveAdminKey.ts  # Lấy khóa admin; máy chủ thật bắt buộc khóa ≥ 16 ký tự
+│   ├── db/  # Nhóm db
+│   │   ├── connectPostgres.ts  # Kết nối tới PostgreSQL thật bằng chuỗi DATABASE_URL (dùng trên máy chủ).
+│   │   ├── createDatabase.ts  # Chọn PostgreSQL khi có DATABASE_URL, ngược lại dùng PGlite nhúng
+│   │   ├── Database.ts  # "Ổ CẮM" CƠ SỞ DỮ LIỆU — backend chỉ dùng 3 hàm này, nên chạy được với 2 loại DB:
+│   │   ├── openEmbeddedDatabase.ts  # Mở PostgreSQL NHÚNG (PGlite) — chạy ngay trong backend, KHÔNG cần cài PostgreSQL.
+│   │   ├── runMigrations.ts  # Tạo/cập nhật bảng khi khởi động (chạy các file sql/ chưa chạy)
+│   │   └── sharedDatabase.ts  # Giữ 1 kết nối DB dùng chung cho cả backend: db().query(...)
+│   ├── domain/  # Nhóm domain
+│   │   ├── compareFloodLevels.ts  # So sánh hai mức ngập và trả về mức nặng hơn
+│   │   ├── getConnectionState.ts  # Tính online, slow, offline hoặc nodata theo thời điểm và chu kỳ trạm
+│   │   ├── getFloodLevel.ts  # So độ ngập với ba ngưỡng của trạm để xếp mức
+│   │   ├── getInfluenceRadius.ts  # Bán kính vùng ảnh hưởng (m) theo mức ngập; dữ liệu đã cũ thì luôn 0 (không vẽ).
+│   │   ├── isFloodInfoUsable.ts  # Chỉ cho dùng dữ liệu online/slow khi đánh giá vùng ngập
+│   │   └── isFloodingLevel.ts  # Mức này có tính là "đang ngập" không (từ Cảnh báo trở lên).
+│   ├── era/  # Cầu nối E-Ra: máy chủ tự nghe broker E-Ra (README mục 2b)
+│   │   ├── createEraCollector.ts  # Gom trường dữ liệu E-Ra và giới hạn chu kỳ lưu về SmartFlood
+│   │   ├── eraStatus.ts  # Tình trạng cầu nối E-Ra — API /api/v1/health đọc từ đây
+│   │   ├── parseEraFieldMap.ts  # Đọc ánh xạ tên trường E-Ra sang trường SmartFlood và hệ số đổi đơn vị
+│   │   ├── readEraValues.ts  # Đọc giá trị từ dạng JSON hoặc config ID của E-Ra
+│   │   ├── startEraBridge.ts  # Kết nối broker E-Ra, nhận tin rồi chuyển qua bộ gom dữ liệu
+│   │   └── startEraBridgeFromConfig.ts  # Đọc cấu hình E-Ra, kiểm tra ánh xạ và khởi động cầu nối khi có token
+│   ├── geo/  # Nhóm geo
+│   │   ├── clipPathToCircle.ts  # Cắt đường gấp khúc thành các phần nằm trong vòng tròn vùng ảnh hưởng
+│   │   ├── distanceInMeters.ts  # Tính khoảng cách đường chim bay giữa hai tọa độ
+│   │   ├── distanceToPathInMeters.ts  # Tính khoảng cách gần nhất từ một điểm tới tuyến đường
+│   │   ├── toIsoString.ts  # Đổi thời gian DB sang chuỗi ISO, giữ null nếu thiếu
+│   │   └── toLocalMeters.ts  # Đổi tọa độ sang (x, y) tính bằng MÉT so với 1 điểm gốc — coi mặt đất là phẳng.
+│   ├── http/  # Nhóm http
+│   │   ├── createHttpApp.ts  # Tạo Express, CORS, giới hạn body, trang admin, routes và xử lý lỗi
+│   │   ├── handleHttpError.ts  # XỬ LÝ LỖI CHUNG cho mọi API: luôn trả JSON dạng { "error": "câu tiếng Việt" }.
+│   │   ├── HttpError.ts  # Lỗi trả về cho app kèm mã HTTP, vd `throw new HttpError(404, 'Không có node này')`.
+│   │   ├── limitRequestsPerMinute.ts  # Giới hạn số yêu cầu mỗi phút theo IP cho API dùng dịch vụ ngoài
+│   │   ├── readQueryNumber.ts  # Đọc tham số số trên URL, kiểm tra giới hạn và giá trị mặc định
+│   │   └── requireAdminKey.ts  # Kiểm tra header x-admin-key trước khi cho gọi API quản trị
+│   ├── ingest/  # Nhóm ingest
+│   │   ├── describeSchemaIssues.ts  # Đổi lỗi kiểm tra dữ liệu của thư viện zod thành câu tiếng Việt dễ hiểu.
+│   │   ├── handleNodeMessage.ts  # Nhận tin, chuẩn hóa, lưu trạm/số đo/mô hình, ghi lỗi và phát realtime
+│   │   ├── IngestRejection.ts  # Lỗi "tin nhắn không hợp lệ" kèm lý do tiếng Việt
+│   │   ├── IngestResult.ts  # Kết quả xử lý 1 tin nhắn của node.
+│   │   ├── nodeMessageSchema.ts  # Khai báo trường và giới hạn bằng Zod; parseNodeMessage kiểm tra trường bắt buộc
+│   │   ├── parseClockTime.ts  # Đọc giờ không có ngày node gửi: "14:05:30", "14/05/30"
+│   │   ├── parseDateText.ts  # Đọc ngày theo dạng năm-tháng-ngày hoặc ngày/tháng/năm
+│   │   ├── ParsedNodeMessage.ts  # 1 tin nhắn của node SAU KHI đã kiểm tra hợp lệ và chuẩn hóa — sẵn sàng lưu vào DB.
+│   │   ├── parseNodeMessage.ts  # Kiểm tra ID, ngập/mưa/triều/V, thời gian và đổi đơn vị trước khi lưu
+│   │   ├── parseTimeValue.ts  # Đọc thời gian dạng ISO 8601 hoặc số Unix (kiểu cũ)
+│   │   ├── resolveMeasuredAt.ts  # Chọn giờ thiết bị hoặc giờ nhận, xử lý giờ thiếu ngày và đồng hồ lệch
+│   │   └── vietnamTime.ts  # Ghép ngày + giờ theo giờ Việt Nam (UTC+7)
+│   ├── mappers/  # Nhóm mappers
+│   │   ├── toModelDto.ts  # Đổi 1 dòng bảng node_models sang dạng gửi cho app.
+│   │   ├── toReadingDto.ts  # Đổi 1 dòng bảng readings sang dạng gửi cho app
+│   │   ├── toStationDto.ts  # Ghép trạm với lần đo mới nhất, tính kết nối, mức ngập và vùng ảnh hưởng
+│   │   └── toTrainingRunDto.ts  # Đổi 1 dòng nhật ký học sang dạng gửi cho trang admin.
+│   ├── mqtt/  # Nhóm mqtt
+│   │   ├── getNodeIdFromTopic.ts  # Lấy mã node từ topic MQTT. Quy ước topic: smartflood/nodes/<mã node>/data
+│   │   ├── mqttClientHub.ts  # GIỮ KẾT NỐI MQTT DÙNG CHUNG của backend: vừa NGHE dữ liệu trạm (subscribeNodeMessages),
+│   │   ├── mqttStatus.ts  # Tình trạng kết nối MQTT hiện tại — API /api/v1/health đọc từ đây.
+│   │   ├── publishNodeModel.ts  # GỬI HỆ SỐ MỚI XUỐNG TRẠM qua MQTT, topic smartflood/nodes/<id>/model:
+│   │   ├── republishLatestServerModels.ts  # MQTT VỪA NỐI (LẠI) → gửi lại công thức mới nhất máy chủ đã học cho từng trạm.
+│   │   ├── startEmbeddedBroker.ts  # Chạy broker aedes không mật khẩu để thử trên laptop
+│   │   ├── subscribeNodeMessages.ts  # Kết nối MQTT, nghe số đo các trạm gửi lên (.../data)
+│   │   └── toModelMessage.ts  # NỘI DUNG TIN NHẮN GỬI HỆ SỐ XUỐNG TRẠM (topic smartflood/nodes/<id>/model), ví dụ:
+│   ├── nearby/  # Nhóm nearby
+│   │   └── buildNearbyResult.ts  # TÌNH HÌNH NGẬP QUANH 1 VỊ TRÍ (màn "Quanh bạn" của app):
+│   ├── realtime/  # Nhóm realtime
+│   │   ├── createRealtimeServer.ts  # Bật Socket.IO trên cùng cổng với API (http://máy-chủ:3000/socket.io/).
+│   │   └── realtimeHub.ts  # Đẩy trạm vừa cập nhật tới mọi app đang mở (station:update)
+│   ├── repositories/  # Nhóm repositories
+│   │   ├── errors/  # Nhóm errors
+│   │   │   ├── insertIngestError.ts  # Ghi lại 1 tin nhắn bị từ chối kèm lý do — admin xem ở trang /admin, mục "Tin nhắn lỗi".
+│   │   │   └── listIngestErrors.ts  # Các tin nhắn bị từ chối gần nhất (mới nhất trước).
+│   │   ├── models/  # Nhóm models
+│   │   │   ├── findLatestNodeModel.ts  # Lấy phiên bản mô hình mới nhất của trạm, chưa có thì null
+│   │   │   ├── insertNodeModel.ts  # Lưu mô hình trạm gửi, bỏ qua phiên bản đã tồn tại
+│   │   │   ├── insertServerModel.ts  # LƯU 1 PHIÊN BẢN CÔNG THỨC MÁY CHỦ VỪA HỌC. Số phiên bản = phiên bản lớn nhất hiện có + 1
+│   │   │   ├── listLatestServerModels.ts  # Với mỗi node: phiên bản công thức mới nhất, NẾU phiên bản đó do máy chủ học.
+│   │   │   ├── listNodeModels.ts  # Liệt kê mọi phiên bản mô hình của trạm theo thứ tự cũ đến mới
+│   │   │   ├── markModelApplied.ts  # Ghi lần đầu trạm báo đã dùng một phiên bản mô hình
+│   │   │   └── markModelPublished.ts  # Ghi lại lúc máy chủ gửi phiên bản này xuống trạm qua MQTT (chỉ ghi lần gửi đầu tiên).
+│   │   ├── nodes/  # Nhóm nodes
+│   │   │   ├── createNode.ts  # Admin tạo node mới trước khi node gửi dữ liệu. Mã node đã có thì báo lỗi (trả về false).
+│   │   │   ├── ensureNodeExists.ts  # Node lạ gửi dữ liệu lần đầu → tự tạo node mới (tên tạm = mã node, chưa có vị trí).
+│   │   │   ├── findNodeRecord.ts  # Lấy 1 node theo mã; không có thì trả về null.
+│   │   │   ├── listStationRows.ts  # Truy vấn trạm kèm lần đo và mô hình mới nhất để dựng dữ liệu API
+│   │   │   ├── NodeSettings.ts  # Kiểu các thuộc tính quản trị được phép sửa cho trạm
+│   │   │   ├── setNodeLocationIfMissing.ts  # Chỉ lấy tọa độ tin nhắn khi trạm chưa có vị trí đã lưu
+│   │   │   ├── touchNodeLastMessage.ts  # Ghi thời điểm cuối máy chủ nhận tin trực tiếp của trạm
+│   │   │   └── updateNode.ts  # Cập nhật các trường quản trị gửi lên; giữ nguyên trường không gửi
+│   │   ├── readings/  # Nhóm readings
+│   │   │   ├── insertReading.ts  # LƯU 1 LẦN ĐO. Trả về true nếu lưu mới, false nếu đã có lần đo cùng node + cùng thời điểm
+│   │   │   └── listReadings.ts  # LỊCH SỬ ĐO của 1 node trong khoảng [from, to], tối đa `limit` lần đo MỚI NHẤT,
+│   │   └── training/  # Nhóm training
+│   │       ├── insertTrainingRun.ts  # Ghi 1 dòng nhật ký học (kể cả lần học không ra công thức mới).
+│   │       ├── listNodesToRetrain.ts  # Chọn trạm được bật và có dữ liệu trong kỳ để học tự động
+│   │       ├── listTrainingPairs.ts  # Ghép số đo hiện tại với số đo gần mốc 5 phút sau để tạo cặp học
+│   │       └── listTrainingRuns.ts  # Nhật ký học gần nhất của 1 node (mới nhất trước).
+│   ├── roads/  # Nhóm roads
+│   │   ├── fetchRoadsAround.ts  # Gọi Overpass lấy các tuyến đường phù hợp quanh tọa độ trạm
+│   │   └── getFloodedRoadsForStation.ts  # Các đoạn đường bị ngập quanh 1 node (có nhớ tạm 12 giờ)
+│   ├── routes/  # Nhóm routes
+│   │   ├── admin/  # Nhóm admin
+│   │   │   ├── getAdminNodes.ts  # GET /api/v1/admin/nodes — mọi node, kể cả node đã ẩn, kèm tình trạng MQTT (trang admin).
+│   │   │   ├── getIngestErrors.ts  # GET /api/v1/admin/ingest-errors?limit=100 — các tin nhắn bị từ chối gần nhất và lý do.
+│   │   │   ├── getTrainingRuns.ts  # API admin trả nhật ký học lại gần nhất của một trạm
+│   │   │   ├── nodeSettingsSchema.ts  # Khuôn thông tin admin được sửa cho 1 node (mọi trường đều không bắt buộc).
+│   │   │   ├── patchAdminNode.ts  # PATCH /api/v1/admin/nodes/:nodeId — sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện node.
+│   │   │   ├── postAdminNode.ts  # POST /api/v1/admin/nodes — tạo node mới (khai báo trước tên, vị trí, ngưỡng).
+│   │   │   ├── postImportReadings.ts  # API admin nhập nhiều gói tin lịch sử, tối đa 5000 tin mỗi lần
+│   │   │   ├── postRetrainNode.ts  # POST /api/v1/admin/nodes/:nodeId/retrain — nút "Học lại ngay" ở trang admin:
+│   │   │   └── postTestMessage.ts  # POST /api/v1/admin/messages  body: { "message": { ...1 tin nhắn giống node gửi... } }
+│   │   ├── public/  # Nhóm public
+│   │   │   ├── getHealth.ts  # API kiểm tra tiến trình, DB, MQTT và trạng thái E-Ra nếu bật
+│   │   │   ├── getNearby.ts  # API tính tình hình ngập và đường ảnh hưởng quanh tọa độ yêu cầu
+│   │   │   ├── getStation.ts  # GET /api/v1/stations/:nodeId — 1 trạm.
+│   │   │   ├── getStationModels.ts  # API trả các phiên bản hệ số của một trạm từ cũ đến mới
+│   │   │   ├── getStationReadings.ts  # GET /api/v1/stations/:nodeId/readings?hours=24&limit=1000 — lịch sử đo để vẽ biểu đồ.
+│   │   │   ├── getStations.ts  # API trả các trạm được bật kèm số đo và trạng thái, kể cả offline
+│   │   │   └── postRouteCheck.ts  # API nhận điểm đầu/cuối và trả đánh giá nguy cơ cùng tuyến gợi ý
+│   │   ├── registerAdminRoutes.ts  # Đăng ký các API quản trị được bảo vệ bằng khóa admin
+│   │   └── registerPublicRoutes.ts  # CÁC API CÔNG KHAI cho app — chỉ đọc, không cần đăng nhập.
+│   ├── routing/  # Nhóm routing
+│   │   ├── checkRoute.ts  # Lấy tuyến OSRM, kiểm tra vùng ngập và thử điểm đi vòng
+│   │   ├── fetchOsrmRoutes.ts  # Gọi OSRM qua các điểm yêu cầu, có tùy chọn lấy tuyến thay thế
+│   │   ├── findActiveFloodZones.ts  # Chọn trạm có tọa độ, dữ liệu còn mới và mức cảnh báo trở lên
+│   │   ├── findFloodZonesOnPath.ts  # Tìm các vùng ngập giao với tuyến đường được đưa vào
+│   │   ├── FloodZone.ts  # Kiểu vùng tránh: tâm trạm, mức ngập và bán kính có vùng đệm
+│   │   ├── formatRouteLabels.ts  # "850 m" hoặc "3,2 km".
+│   │   └── makeDetourWaypoints.ts  # Tạo điểm đi vòng ở hai bên vùng ngập để hỏi lại OSRM
+│   ├── services/  # Nhóm services
+│   │   └── loadStations.ts  # Tải các trạm và dựng trạng thái dùng chung cho API và tính toán
+│   ├── training/  # Nhóm training
+│   │   ├── fitLinearModel.ts  # Học hồi quy có kéo về hệ số cũ; không ràng buộc dấu âm của hệ số V
+│   │   ├── measureErrors.ts  # Tính MAE, RMSE và R² từ số dự báo so với số đo
+│   │   ├── msUntilNextVietnamTime.ts  # Tính thời gian còn lại tới giờ học tiếp theo theo UTC+7
+│   │   ├── predictWithCoefficients.ts  # Tính dự báo từ H/V/R/S và chặn độ ngập dự báo dưới 0
+│   │   ├── scheduleDailyRetraining.ts  # TỰ HỌC LẠI MỖI NGÀY vào giờ `timeText` ("00:30" = 0 giờ 30 đêm, giờ Việt Nam).
+│   │   ├── solveLinearSystem.ts  # Giải hệ tuyến tính bằng khử Gauss có đổi hàng
+│   │   ├── toCoefficientVector.ts  # Lấy hệ số [a0, aH, aV, aR, aS] từ 1 phiên bản công thức để học tiếp.
+│   │   ├── toTrainingSamples.ts  # Bỏ cặp thiếu số liệu và cặp khô cả hai thời điểm; giữ cặp bắt đầu ngập
+│   │   ├── trainAllNodes.ts  # Lần lượt học lại các trạm có dữ liệu trong kỳ
+│   │   ├── TrainingSample.ts  # Kiểu cặp học với đầu vào H mm, V mm/5 phút, R mm, S m và đầu ra mm
+│   │   └── trainNodeModel.ts  # Chọn mẫu, kiểm tra MAE, học lại toàn bộ mẫu, lưu và gửi hệ số một trạm
+│   ├── types/  # Nhóm types
+│   │   ├── ConnectionState.ts  # TRẠNG THÁI KẾT NỐI của node (xem quy tắc ở src/config/floodRules.ts):
+│   │   ├── FloodedRoad.ts  # 1 đoạn đường nằm trong vùng ảnh hưởng của 1 node đang ngập — app tô màu theo `level`.
+│   │   ├── FloodLevel.ts  # MỨC NGẬP — so độ sâu ngập với 3 ngưỡng của node:
+│   │   ├── LatLng.ts  # Một điểm trên bản đồ: vĩ độ, kinh độ (cùng dạng app dùng).
+│   │   ├── NearbyResult.ts  # KẾT QUẢ "QUANH BẠN" (GET /api/v1/nearby):
+│   │   ├── NodeModelRecord.ts  # 1 dòng của bảng `node_models`: 1 phiên bản công thức hồi quy của 1 node.
+│   │   ├── NodeRecord.ts  # 1 dòng của bảng `nodes` đúng như trong cơ sở dữ liệu (tên cột viết kiểu snake_case).
+│   │   ├── ReadingRecord.ts  # Kiểu một dòng bảng readings với tên cột của cơ sở dữ liệu
+│   │   ├── RouteCheckResult.ts  # Kiểu kết quả tuyến, nguy cơ, vùng ngập và tuyến gợi ý
+│   │   ├── StationDto.ts  # Kiểu dữ liệu trạm, lần đo và mô hình trả ra API cho app
+│   │   └── TrainingRunRecord.ts  # 1 dòng của bảng `model_training_runs`: 1 lần máy chủ học lại công thức cho 1 node.
+│   └── server.ts  # ĐIỂM KHỞI ĐỘNG: nối DB → bật API → nối MQTT → hẹn giờ học lại
+├── .dockerignore  # Những file không chép vào image Docker
+├── .env.example  # Mẫu cấu hình khi chạy thử trên laptop
+├── .env.production.example  # Mẫu cấu hình máy chủ (mật khẩu DB, MQTT, khóa admin)
+├── .gitignore  # Những file KHÔNG đưa lên Git (.env, node_modules, data/)
+├── .nvmrc  # Phiên bản Node cần dùng: 24
+├── docker-compose.yml  # Chạy trên máy chủ: PostgreSQL + Mosquitto + backend
+├── Dockerfile  # Đóng gói backend thành image Docker
+├── IOT_DATA_FORMAT.md  # Đặc tả JSON trạm gửi lên + hệ số máy chủ gửi xuống — đưa cho bên IoT
+├── package-lock.json  # Khóa đúng phiên bản thư viện (tự tạo, không sửa)
+├── package.json  # Danh sách thư viện + lệnh chạy (npm run dev...)
+├── README.md  # Bạn đang đọc file này
+├── tsconfig.build.json  # Cấu hình dịch TypeScript → dist/ để chạy trên máy chủ
+└── tsconfig.json  # Cấu hình TypeScript (kiểm tra lỗi kiểu)
 ```
 
-Đọc code theo thứ tự này là dễ hiểu nhất:
+### Đọc theo đường đi của một số đo
 
-1. `src/server.ts`: khởi động gồm những bước gì
-2. `sql/001_create_tables.sql` + `002_...` + `003_...`: dữ liệu lưu thế nào
-3. `src/ingest/handleNodeMessage.ts` → `parseNodeMessage.ts`: 1 tin nhắn node đi qua những bước nào, đổi đơn vị ra sao
-4. `src/services/loadStations.ts` → `src/mappers/toStationDto.ts`: tính tình trạng trạm
-5. `src/routes/registerPublicRoutes.ts`: app gọi được những API nào
-6. `src/training/trainNodeModel.ts` → `fitLinearModel.ts` → `src/mqtt/publishNodeModel.ts`: máy chủ học lại công thức rồi gửi xuống trạm ra sao
+1. `src/server.ts`: khởi tạo DB, migration, HTTP, MQTT, E-Ra và lịch học.
+2. `src/mqtt/subscribeNodeMessages.ts` → `src/ingest/handleNodeMessage.ts` → `parseNodeMessage.ts`: nhận JSON, kiểm tra và đổi đơn vị.
+3. `src/repositories/`: ghi số đo, thông tin trạm và phiên bản công thức vào DB.
+4. `src/mappers/toStationDto.ts` và `src/realtime/`: dựng dữ liệu trả API và sự kiện `station:update`.
+5. `src/training/trainNodeModel.ts` → `fitLinearModel.ts` → `src/mqtt/publishNodeModel.ts`: học lại rồi gửi hệ số về trạm.
+
+`sql/001` đến `sql/004` được `runMigrations.ts` chạy theo phiên bản. `scripts/sql/xoa_du_lieu_cu_v3_1.sql` là tác vụ xóa thủ công, không nằm trong luồng khởi động.
 
 ---
 
@@ -654,7 +661,7 @@ smartflood-backend/
 |---|---|
 | Đổi ngưỡng ngập mặc định, bán kính vùng ảnh hưởng, quy tắc online/offline | `src/config/floodRules.ts` |
 | Đổi ngưỡng / vị trí **1 node cụ thể** | Trang admin → Xem / Sửa (không cần sửa code) |
-| Node gửi thêm trường mới và muốn có cột riêng | **file mới** `sql/004_...sql` (thêm cột, không sửa file cũ) + `src/ingest/parseNodeMessage.ts` + `src/ingest/nodeMessageSchema.ts` + `src/repositories/readings/insertReading.ts` + `src/types/ReadingRecord.ts` + `src/mappers/toReadingDto.ts` |
+| Node gửi thêm trường mới và muốn có cột riêng | **file mới** `sql/005_...sql` (004 đã dùng cho V thoát nước) (thêm cột, không sửa file cũ) + `src/ingest/parseNodeMessage.ts` + `src/ingest/nodeMessageSchema.ts` + `src/repositories/readings/insertReading.ts` + `src/types/ReadingRecord.ts` + `src/mappers/toReadingDto.ts` |
 | Đổi khoảng giá trị hợp lệ của 1 trường | `src/ingest/nodeMessageSchema.ts` |
 | Bên IoT đổi tên trường / đơn vị gửi lên | `src/ingest/nodeMessageSchema.ts` (tên, khoảng) + `src/ingest/parseNodeMessage.ts` (đổi đơn vị) + [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md) |
 | Đổi cách xử lý giờ trạm gửi | `src/ingest/resolveMeasuredAt.ts` + `DEVICE_CLOCK_*` trong `src/config/floodRules.ts` |
@@ -677,7 +684,7 @@ Kiểm tra lỗi kiểu trước khi gửi code: `npm run typecheck` (không in 
 |---|---|
 | `EADDRINUSE ... 3000` | Cổng 3000 đang bị chương trình khác dùng (backend cũ chưa tắt?). Tắt nó đi, hoặc thêm `PORT=3001` vào file `.env` |
 | `EADDRINUSE ... 1883` | Máy đã có Mosquitto chạy sẵn. Thêm `EMBEDDED_MQTT_PORT=1884` vào `.env`, và chạy `npm run fake-node -- --url mqtt://127.0.0.1:1884` |
-| Bật lại backend báo lỗi đọc `data/pglite` | Lần trước tắt đột ngột làm hỏng DB thử. Tắt backend, xóa thư mục `data/`, bật lại |
+| Bật lại backend báo lỗi đọc `data/pglite` | Lần trước tắt đột ngột làm hỏng DB thử. Tắt backend và sao lưu `data/` trước. Xem log để phân biệt lỗi quyền truy cập với lỗi DB; chỉ tạo lại dữ liệu thử khi đã xác nhận không cần giữ dữ liệu đó |
 | `npm run fake-node` báo `ECONNREFUSED` | Backend chưa chạy. Chạy `npm run dev` trước, ở cửa sổ khác |
 | Trang admin báo "Khóa admin không đúng" | Chạy thử: khóa là `dev-admin-key`. Máy chủ: giá trị `ADMIN_API_KEY` trong `.env` |
 | Trạm gửi mà không thấy trong admin | Xem tab **Tin nhắn lỗi**. Không có gì ở đó thì trạm chưa tới được máy chủ: kiểm tra Wi-Fi (2.4 GHz), địa chỉ, cổng 1883, tài khoản/mật khẩu MQTT, topic |
@@ -702,4 +709,4 @@ Kiểm tra lỗi kiểu trước khi gửi code: `npm run typecheck` (không in 
 - **Học từ dữ liệu giả thì công thức cũng là giả**: node giả `TEST-...` chỉ để xem vòng học chạy, hệ số học ra không có ý nghĩa thật. Không đưa số liệu đó vào báo cáo.
 - **Một số câu hỏi về dữ liệu chưa có câu trả lời** (mực nước đo so với mốc nào, lượng mưa về 0 khi nào, triều so với mốc nào...): xem mục 10 của [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md).
 - **Dữ liệu từ `npm run fake-node` là dữ liệu giả**: mã trạm `TEST-...`, có `"is_test": true`, trang admin gắn nhãn **THỬ**. **Không** chạy lệnh này vào máy chủ thật.
-- Đã kiểm tra: `npm run typecheck`, chạy thật với PGlite và với PostgreSQL 16, MQTT, toàn bộ API, trang admin, nhập file JSON/CSV. Vòng học lại (28/10): chạy thật với trạm giả qua MQTT nhúng — bấm "Học lại ngay" và tự học theo giờ hẹn đều ra phiên bản mới, gửi xuống trạm giả, trạm giả dùng ngay và báo lại `model_version`; nâng cấp DB bản cũ lên bản mới giữ nguyên dữ liệu; với Mosquitto thật + file `acl` mới: backend gửi được hệ số, tài khoản trạm đọc được nhưng **không ghi được** topic `.../model`. **Chưa** chạy thử bằng `docker compose` (máy dùng để viết code không tải được image Docker), nên lần deploy đầu cần để ý log.
+- Ghi nhận kiểm thử từ README trước lần rà soát tài liệu 30/10/2026 (không phải lần chạy lại trong đợt sửa README này): `npm run typecheck`, chạy thật với PGlite và với PostgreSQL 16, MQTT, toàn bộ API, trang admin, nhập file JSON/CSV. Vòng học lại (28/10): chạy thật với trạm giả qua MQTT nhúng — bấm "Học lại ngay" và tự học theo giờ hẹn đều ra phiên bản mới, gửi xuống trạm giả, trạm giả dùng ngay và báo lại `model_version`; nâng cấp DB bản cũ lên bản mới giữ nguyên dữ liệu; với Mosquitto thật + file `acl` mới: backend gửi được hệ số, tài khoản trạm đọc được nhưng **không ghi được** topic `.../model`. **Chưa** chạy thử bằng `docker compose` (máy dùng để viết code không tải được image Docker), nên lần deploy đầu cần để ý log.

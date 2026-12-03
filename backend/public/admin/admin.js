@@ -118,6 +118,11 @@ async function loadNodes() {
     el('span', { className: 'pill' }, `Đã nhận ${data.mqtt.messagesReceived} tin từ lúc bật`),
     el('span', { className: 'pill' }, `Tin cuối: ${timeAgo(data.mqtt.lastMessageAt)}`),
     el('span', { className: 'pill' }, `${nodes.length} node`),
+    // Bản 4.0: máy chủ tự lấy thủy triều cho trạm 2 ESP32.
+    data.tide && data.tide.enabled
+      ? el('span', { className: `pill ${data.tide.fetchedAt && !data.tide.lastError ? 'ok' : 'bad'}` },
+          data.tide.lastError ? `Triều: lỗi (${data.tide.lastError})` : data.tide.fetchedAt ? `Triều: tải ${timeAgo(data.tide.fetchedAt)}` : 'Triều: đang tải')
+      : null,
   );
   document.getElementById('nodes-updated').textContent = `Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN', { hour12: false })} · tự cập nhật mỗi 10 giây`;
   renderNodesTable();
@@ -135,7 +140,7 @@ function renderNodesTable() {
       el('td', {}, n.nodeId, isTest ? el('span', { className: 'tag' }, 'THỬ') : null, n.isActive ? null : el('span', { className: 'tag' }, 'ẨN')),
       el('td', {}, n.name),
       el('td', {}, n.latitude === null ? el('span', { className: 'error' }, '⚠ chưa có') : `${n.latitude.toFixed(5)}, ${n.longitude.toFixed(5)}`),
-      el('td', { className: `conn ${n.connectionState}` }, CONN_TEXT[n.connectionState]),
+      el('td', { className: `conn ${n.connectionState}` }, CONN_TEXT[n.connectionState], sensorsText(n)),
       el('td', {}, timeAgo(n.lastSeenAt)),
       el('td', {}, r ? num(r.floodDepthCm, ' cm') : '—'),
       el('td', {}, r ? drainText(r) : '—'),
@@ -150,6 +155,13 @@ function renderNodesTable() {
     );
   });
   document.getElementById('nodes-table').replaceChildren(el('thead', {}, head), el('tbody', {}, rows));
+}
+
+/** Bản 4.0: trạng thái riêng 2 ESP32 của trạm (mực nước, mưa). Trạm kiểu cũ → không hiện gì. */
+function sensorsText(n) {
+  if (!n.sensors) return null;
+  const part = (label, s) => el('div', { className: `conn ${s.connectionState}` }, `${label}: ${CONN_TEXT[s.connectionState]}`);
+  return el('div', { className: 'muted' }, part('ESP32 nước', n.sensors.water), part('ESP32 mưa', n.sensors.rain));
 }
 
 // ---------- chi tiết 1 node ----------
@@ -181,6 +193,7 @@ async function openDetail(nodeId) {
     criticalCm: el('input', { type: 'number', value: node.thresholds.criticalCm }),
     expectedIntervalSec: el('input', { type: 'number', value: node.expectedIntervalSec }),
     isActive: el('select', {}, el('option', { value: 'true', selected: node.isActive }, 'Hiện trên app'), el('option', { value: 'false', selected: !node.isActive }, 'Ẩn khỏi app')),
+    drainMm5min: el('input', { type: 'number', step: 'any', min: '0', value: node.drainMm5min ?? '', placeholder: 'để trống = mặc định máy chủ' }),
   };
   const message = el('p', { className: 'muted' });
   const form = el(
@@ -200,6 +213,7 @@ async function openDetail(nodeId) {
           criticalCm: Number(inputs.criticalCm.value),
           expectedIntervalSec: Number(inputs.expectedIntervalSec.value),
           isActive: inputs.isActive.value === 'true',
+          drainMm5min: toNumberOrNull(inputs.drainMm5min.value),
         };
         try {
           await api(`${API}/nodes/${encodeURIComponent(nodeId)}`, { method: 'PATCH', body: JSON.stringify(body) });
@@ -221,6 +235,7 @@ async function openDetail(nodeId) {
     field('Ngưỡng Rất nguy hiểm (cm)', inputs.criticalCm),
     field('Chu kỳ gửi (giây)', inputs.expectedIntervalSec),
     field('Hiển thị', inputs.isActive),
+    field('V – thoát nước (mm/5 phút, trạm 2 ESP32)', inputs.drainMm5min),
     el('div', { className: 'full row' }, el('button', { type: 'submit' }, 'Lưu thay đổi'), el('button', { type: 'button', className: 'ghost', onClick: () => closeDetail() }, 'Đóng')),
     el('div', { className: 'full' }, message),
   );

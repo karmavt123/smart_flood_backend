@@ -30,5 +30,12 @@ export function toSensorReading(raw: any, nodeId: string): SensorReading | null 
     predictedDepthCm: toNumberOrNull(raw.predictedDepthCm),
     forecastMinutes: toNumberOrNull(raw.forecastMinutes),
     modelVersion: toNumberOrNull(raw.modelVersion),
+    forecastBy: raw.extra?.packet === '4.0' ? 'server' : 'station',
+    forecastMissing: toForecastMissing(raw.extra?.forecast_missing),
   };
+}
+
+/** Lý do máy chủ chưa dự báo (gói tin 4.0); giá trị lạ → null. */
+function toForecastMissing(value: unknown): SensorReading['forecastMissing'] {
+  return value === 'no_rain' || value === 'no_tide' || value === 'no_model' ? value : null;
 }

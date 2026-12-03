@@ -26,7 +26,9 @@ const nodeIdValue = z
  * KHUÔN DỮ LIỆU 1 TIN NHẮN node gửi lên (đặc tả đầy đủ cho bên IoT: IOT_DATA_FORMAT.md).
  *
  * Nhận các KIỂU TÊN TRƯỜNG:
- *   - Bản 3.1 (từ 29/10/2026, bản đang dùng): id, date, time, water_level_mm, predicted_water_level_mm,
+ *   - Bản 4.0 (từ 03/12/2026): trạm có 2 ESP32, mỗi gói tin có `sensor` = "water" (chỉ water_level_mm)
+ *       hoặc "rain" (chỉ rain_mm) — xem parseSensorMessage.ts. Triều, V, dự báo do máy chủ tự lo.
+ *   - Bản 3.1 (từ 29/10/2026, vẫn nhận): id, date, time, water_level_mm, predicted_water_level_mm,
  *       drain_mm_5min (V, BẮT BUỘC), rain_mm (R, mưa trong 5 phút), tide_m (S), model_version
  *   - Bản 3.0 (từ 28/10/2026, trạm gửi thẳng qua Wi-Fi, 5 phút 1 lần):
  *       id, time, water_level_mm, rise_rate_mm_min, rain_mm, tide_m,
@@ -46,6 +48,8 @@ export const nodeMessageSchema = z.object({
   time: timeValue.nullish(), // kiểu mới: "14:05:30" hoặc "14/05/30" (chỉ giờ) — ISO / số Unix cũng được
   date: z.string().min(1).max(20).nullish(), // kiểu mới, không bắt buộc: "2026-10-26" hoặc "26/10/2026"
   measured_at: timeValue.nullish(), // kiểu cũ
+  // --- bản 4.0: trạm có 2 ESP32, mỗi gói tin chỉ chở 1 loại số đo ---
+  sensor: z.enum(['water', 'rain']).nullish(), // "water" = ESP32 đo mực nước, "rain" = ESP32 đo mưa
 
   // --- mực nước ngập (bắt buộc 1 trong 2) ---
   water_level_mm: optionalNumber(-200, 5000), // kiểu mới, mm

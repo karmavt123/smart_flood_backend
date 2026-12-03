@@ -13,7 +13,8 @@ import { startEmbeddedBroker } from './mqtt/startEmbeddedBroker.js';
 import { subscribeNodeMessages } from './mqtt/subscribeNodeMessages.js';
 import { createRealtimeServer } from './realtime/createRealtimeServer.js';
 import { setRealtimeServer } from './realtime/realtimeHub.js';
-import { scheduleDailyRetraining } from './training/scheduleDailyRetraining.js';
+import { startTideUpdates } from './forecast/tideService.js';
+import { parseRetrainDay, scheduleRetraining } from './training/scheduleRetraining.js';
 
 /**
  * ĐIỂM KHỞI ĐỘNG BACKEND (npm run dev / npm start), làm theo thứ tự:
@@ -21,7 +22,8 @@ import { scheduleDailyRetraining } from './training/scheduleDailyRetraining.js';
  *   2. Bật API + trang admin + realtime trên cùng 1 cổng (mặc định 3000)
  *   3. Kết nối MQTT (broker thật hoặc broker nhúng) và bắt đầu nhận dữ liệu node
  *      (+ nghe broker E-Ra nếu có trạm dùng nền tảng E-Ra)
- *   4. Hẹn giờ tự học lại công thức dự đoán cho các trạm mỗi ngày
+ *   4. Bản 4.0: tự tải bảng thủy triều (cho trạm 2 ESP32 — máy chủ tự dự báo)
+ *   5. Hẹn giờ tự học lại công thức dự đoán cho các trạm (mặc định mỗi tuần)
  */
 async function main() {
   const adminKey = resolveAdminKey();
@@ -53,13 +55,17 @@ async function main() {
   // Trạm dùng nền tảng E-Ra: máy chủ tự nghe broker E-Ra (chỉ bật khi .env có ERA_GATEWAY_TOKEN).
   const stopEraBridge = startEraBridgeFromConfig();
 
-  const stopRetraining = appConfig.modelAutoRetrain ? scheduleDailyRetraining(appConfig.modelRetrainTime) : () => {};
-  if (!appConfig.modelAutoRetrain) console.log('[train] Đã tắt tự học mỗi ngày (MODEL_AUTO_RETRAIN=false)');
+  const stopTide = startTideUpdates();
+
+  const retrainDay = parseRetrainDay(appConfig.modelRetrainDay);
+  const stopRetraining = appConfig.modelAutoRetrain ? scheduleRetraining(appConfig.modelRetrainTime, retrainDay) : () => {};
+  if (!appConfig.modelAutoRetrain) console.log('[train] Đã tắt tự học định kỳ (MODEL_AUTO_RETRAIN=false)');
 
   // Tắt gọn gàng khi bấm Ctrl+C hoặc Docker dừng container (để DB nhúng không bị hỏng).
   const shutdown = async () => {
     console.log('Đang tắt backend...');
     stopRetraining();
+    stopTide();
     stopEraBridge();
     mqttClient.end(true);
     httpServer.close();

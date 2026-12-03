@@ -6,6 +6,8 @@ Các thư mục ở đây là **những chương trình hoặc phần tích hợ
 
 ```text
 firmware/
+├── ham_gui_v4/
+│   └── gui_so_do_v4.h                 # Bản 4.0: guiMucNuoc() / guiLuongMua() cho trạm 2 ESP32, denLucGui5Phut()
 ├── ham_gui/
 │   └── gui_so_do.h                    # Hàm gửi số đo 3.1 để ghép vào chương trình IoT đang có
 ├── smartflood_gui/
@@ -27,11 +29,29 @@ firmware/
 └── README.md                         # Chọn mẫu và phân biệt chuẩn dữ liệu
 ```
 
+## Bản 4.0 (03/12/2026): trạm 2 ESP32
+
+Từ bản 4.0 mỗi trạm có **2 ESP32 độc lập**, cùng mã trạm: ESP32 số 1 chỉ gửi **mực nước**, ESP32 số 2 chỉ gửi **lượng mưa**. **Không** gọi API thủy triều, **không** tính V, **không** dự báo, **không** nghe topic `.../model` nữa: máy chủ tự lo. Đặc tả: [IOT_DATA_FORMAT.md mục 0](../backend/IOT_DATA_FORMAT.md).
+
+Dùng hàm gửi có sẵn trong [`ham_gui_v4/gui_so_do_v4.h`](ham_gui_v4/gui_so_do_v4.h):
+
+```cpp
+#include "gui_so_do_v4.h"
+// setup(): configTzTime("ICT-7", "pool.ntp.org", "time.google.com");   // KHÔNG dùng configTime(0, 0, ...)
+// loop() của ESP32 số 1:
+if (denLucGui5Phut()) guiMucNuoc(mqtt, "Q1", doNgapMm);
+// loop() của ESP32 số 2:
+if (denLucGui5Phut()) guiLuongMua(mqtt, "Q1", muaTuLanGuiTruocMm);
+```
+
+Hai ESP32 phải dùng **client id MQTT khác nhau** (vd `station-Q1-water`, `station-Q1-rain`). Các mẫu bên dưới là bản 3.1 trở về trước, chỉ dùng để tham khảo phần đọc cảm biến (siêu âm, loadcell).
+
 ## Chọn đúng mẫu
 
 | Mục đích | Bắt đầu ở đâu | Điều cần biết |
 |---|---|---|
-| IoT đã tính đủ số đo, chỉ cần hàm gửi | `ham_gui/gui_so_do.h` | Đọc chữ ký hàm và truyền đúng đơn vị H/H5/V/R/S; không tự đo cảm biến |
+| **Bản 4.0:** hàm gửi mực nước / lượng mưa cho trạm 2 ESP32 | `ham_gui_v4/gui_so_do_v4.h` | Mỗi ESP32 gọi đúng 1 hàm; không gửi triều, V, dự báo |
+| IoT đã tính đủ số đo, chỉ cần hàm gửi (bản 3.0) | `ham_gui/gui_so_do.h` | Đọc chữ ký hàm và truyền đúng đơn vị H/H5/V/R/S; không tự đo cảm biến |
 | Cần khung kết nối và gửi gói tin mới | `smartflood_gui/smartflood_gui.ino` | `docSoLieu()` hiện gán NAN; phải tích hợp phần đo/tính của IoT trước khi dùng |
 | Thử ESP32 kết nối broker | `esp32_mqtt_test/esp32_mqtt_test.ino` | Dữ liệu thử không dùng làm bằng chứng đo thực tế |
 | Tham khảo siêu âm/loadcell/triều | `tram_smartflood/tram_smartflood.ino` | Có mã cảm biến nhưng công thức V còn là tốc độ dâng của bản 3.0 |

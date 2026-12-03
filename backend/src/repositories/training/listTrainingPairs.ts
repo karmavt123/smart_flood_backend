@@ -9,8 +9,8 @@ export interface TrainingPairRow {
   v_drain: number | null;
   /** R lúc t = lượng mưa trong 5 phút (mm). */
   rain_mm: number | null;
-  /** Thủy triều lúc t (m). */
-  s_m: number;
+  /** Thủy triều lúc t (m); null = mốc bản 4.0 không lấy được triều → cặp bị bỏ. */
+  s_m: number | null;
   /** Độ ngập THẬT lúc t+5 phút (mm) — đáp án công thức phải đoán ra. */
   target_mm: number;
 }

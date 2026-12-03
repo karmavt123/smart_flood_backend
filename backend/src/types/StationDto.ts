@@ -19,8 +19,8 @@ export interface ReadingDto {
   rainRateMmH: number | null;
   /** Kiểu gói tin cũ: tổng mưa 60 phút gần nhất (mm); null = node không gửi. */
   rainMm1h: number | null;
-  /** Thủy triều (cm). App hiển thị theo mét (÷ 100). */
-  tideCm: number;
+  /** Thủy triều (cm). App hiển thị theo mét (÷ 100). null = mốc bản 4.0 máy chủ không lấy được triều. */
+  tideCm: number | null;
   temperatureC: number | null;
   humidityPct: number | null;
   lightLux: number | null;
@@ -77,4 +77,14 @@ export interface StationDto {
   latest: ReadingDto | null;
   /** Phiên bản công thức mới nhất node đang dùng. */
   model: ModelDto | null;
+  /** V (mm/5 phút) cài cho trạm; null = dùng mặc định của máy chủ. */
+  drainMm5min: number | null;
+  /**
+   * Bản 4.0 (trạm 2 ESP32): lần cuối nhận gói tin của từng ESP32 (ISO) và trạng thái kết nối riêng.
+   * null = trạm kiểu cũ (1 ESP32), chưa từng gửi gói 4.0.
+   */
+  sensors: {
+    water: { lastSeenAt: string | null; connectionState: ConnectionState };
+    rain: { lastSeenAt: string | null; connectionState: ConnectionState };
+  } | null;
 }

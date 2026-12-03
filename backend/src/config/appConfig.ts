@@ -41,16 +41,31 @@ export const appConfig = {
   trustProxy: readText('TRUST_PROXY') === 'true',
 
   // --- Máy chủ học lại công thức dự đoán (xem src/training/) ---
-  /** false = tắt tự học mỗi ngày (vẫn bấm "Học lại ngay" ở trang admin được). */
+  /** false = tắt tự học định kỳ (vẫn bấm "Học lại ngay" ở trang admin được). */
   modelAutoRetrain: readText('MODEL_AUTO_RETRAIN', 'true') !== 'false',
-  /** Giờ tự học mỗi ngày, theo giờ Việt Nam, dạng "HH:MM". */
+  /** Giờ tự học, theo giờ Việt Nam, dạng "HH:MM". */
   modelRetrainTime: readText('MODEL_RETRAIN_TIME', '00:30'),
+  /**
+   * Tự học vào ngày nào: "daily" = mỗi ngày; 0–6 = mỗi tuần vào thứ đó (0 = Chủ nhật, 1 = thứ Hai, …, 6 = thứ Bảy).
+   * Mặc định "0": mỗi tuần, đêm Chủ nhật (bản 4.0).
+   */
+  modelRetrainDay: readText('MODEL_RETRAIN_DAY', '0'),
   /** Học từ dữ liệu bao nhiêu ngày gần nhất. */
   modelTrainingDays: readNumber('MODEL_TRAINING_DAYS', 30),
   /** Cần ít nhất bao nhiêu cặp mẫu ĐANG NGẬP mới học (30 cặp × 5 phút = 2,5 giờ ngập). */
   modelMinSamples: readNumber('MODEL_MIN_SAMPLES', 30),
   /** Hệ số cũ nặng bao nhiêu so với dữ liệu mới: 0 = bỏ hẳn hệ số cũ, 1 = ngang với toàn bộ dữ liệu mới. */
   modelPriorWeight: readNumber('MODEL_PRIOR_WEIGHT', 0.2),
+
+  // --- Bản 4.0: máy chủ tự lấy thủy triều + tự dự báo (xem src/forecast/) ---
+  /** API dự báo thủy triều (Seamark, trạm Sài Gòn). Để trống = tắt, khi đó trạm 2 ESP32 không có triều nên không dự báo. */
+  tideApiUrl: readText('TIDE_API_URL', 'https://tides.seamark.com.vn/api/v1/tide/stations/sai_gon/panel?hours=744'),
+  /** Bao nhiêu phút tải lại bảng triều 1 lần. */
+  tideRefreshMin: readNumber('TIDE_REFRESH_MIN', 15),
+  /** Bảng triều tải được quá bao nhiêu giờ mà chưa tải lại được thì không dùng nữa (không đoán bừa). */
+  tideMaxAgeHours: readNumber('TIDE_MAX_AGE_HOURS', 24),
+  /** V (tốc độ thoát nước, mm/5 phút) mặc định cho trạm chưa cài V riêng ở trang admin. */
+  defaultDrainMm5min: readNumber('DEFAULT_DRAIN_MM_5MIN', 1.365),
 
   // --- Cầu nối E-Ra (EoH): máy chủ tự nghe broker E-Ra để lấy số đo của trạm dùng nền tảng E-Ra (xem src/era/) ---
   /** Token của gateway E-Ra. Để trống = tắt cầu nối E-Ra. BÍ MẬT: không đưa lên GitHub. */

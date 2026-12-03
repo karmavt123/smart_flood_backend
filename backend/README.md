@@ -2,14 +2,15 @@
 
 Máy chủ của hệ thống **SMARTFLOOD – IoT giám sát, cảnh báo sớm và hỗ trợ định tuyến tránh ngập đô thị**.
 
-Viết mới hoàn toàn, **tách riêng khỏi backend của web smartflood.vn cũ**. Backend làm 4 việc:
+Viết mới hoàn toàn, **tách riêng khỏi backend của web smartflood.vn cũ**. Backend làm 5 việc:
 
-1. **Nhận dữ liệu trạm** qua MQTT (mỗi trạm ESP32 tự gửi qua Wi-Fi, 5 phút 1 lần) rồi lưu vào PostgreSQL.
-2. **Học lại công thức dự báo** cho từng trạm mỗi ngày, rồi **gửi hệ số mới xuống trạm** qua MQTT.
-3. **Cung cấp API cho app** (không cần đăng nhập): danh sách trạm, lịch sử, công thức từng trạm, tình hình ngập quanh vị trí người dùng, kiểm tra tuyến đường, cập nhật realtime.
-4. **Trang admin** `/admin` để xem và quản lý trạm, bấm **"Học lại ngay"**.
+1. **Nhận dữ liệu trạm** qua MQTT (5 phút 1 lần, qua Wi-Fi) rồi lưu vào PostgreSQL. **Bản 4.0:** mỗi trạm có **2 ESP32** (1 đo mực nước, 1 đo mưa), máy chủ ghép lại theo từng ô 5 phút.
+2. **Tự lấy thủy triều** qua API Seamark và **tự dự báo** độ ngập 5 phút tới cho trạm bản 4.0.
+3. **Học lại công thức dự báo** cho từng trạm **mỗi tuần** (đêm Chủ nhật 00:30, đổi được trong `.env`). Trạm cũ bản 3.1 vẫn được gửi hệ số xuống qua MQTT như trước.
+4. **Cung cấp API cho app** (không cần đăng nhập): danh sách trạm, lịch sử, công thức từng trạm, tình hình ngập quanh vị trí người dùng, kiểm tra tuyến đường, cập nhật realtime.
+5. **Trang admin** `/admin` để xem và quản lý trạm, bấm **"Học lại ngay"**.
 
-> **Bên IoT:** định dạng dữ liệu trạm phải gửi và cách nhận hệ số nằm ở **[IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md)** (bản 3.1, 29/10/2026: V = tốc độ thoát nước `drain_mm_5min`, bắt buộc; trạm gửi thẳng qua Wi-Fi).
+> **Bên IoT:** định dạng dữ liệu trạm phải gửi nằm ở **[IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md)** — **bản 4.0, 03/12/2026, mục 0**: 2 ESP32/trạm, gói tin có `sensor` = `"water"` / `"rain"`, không gửi triều / V / dự báo nữa. Gói tin 3.1 cũ vẫn nhận.
 > **Anh mentor deploy:** đọc **mục 3**.
 
 ---
@@ -32,13 +33,29 @@ Viết mới hoàn toàn, **tách riêng khỏi backend của web smartflood.vn 
 
 ## 1. Tổng quan
 
+**Bản 4.0 (trạm 2 ESP32):**
+
+```
+ ESP32 số 1 ─ mực nước ─┐  Wi-Fi + MQTT   ┌───────────┐     ┌────────────────────────────────────────┐
+                        ├── .../data ───▶ │ Mosquitto │ ──▶ │ Backend                                │
+ ESP32 số 2 ─ mưa ──────┘  5 phút/lần     └───────────┘     │  1. lưu từng gói (sensor_samples)      │
+                                                            │  2. ghép ô 5 phút: nước + mưa          │
+                    API Seamark ── thủy triều, 15′/lần ───▶ │     + triều + V (cài theo trạm)        │
+                                                            │  3. DỰ BÁO 5 phút tới (công thức mới   │
+                                                            │     nhất) → readings → realtime → app  │
+                                                            │  4. CN 00:30 mỗi tuần: học lại công thức│
+                                                            └────────────────────────────────────────┘
+```
+
+**Bản 3.1 (trạm 1 ESP32, vẫn chạy):**
+
 ```
  ┌──────────────┐  Wi-Fi + MQTT (1883)   ┌────────────┐      ┌──────────────────────────────────┐
  │ Trạm ESP32   │ ── số đo, 5 phút ────▶ │ Mosquitto  │ ───▶ │ Backend (Node.js, cổng 3000)     │
  │ tự đo, tự    │   .../data             │            │      │  1. kiểm tra JSON, đổi đơn vị    │
  │ dự báo 5     │                        │            │      │  2. lưu PostgreSQL               │
  │ phút tới     │ ◀── hệ số mới ──────── │            │ ◀─── │  3. đẩy realtime (Socket.IO)     │
- │ bằng hệ số   │   .../model (retained) └────────────┘      │  4. 00:30 mỗi ngày: học lại hệ số│
+ │ bằng hệ số   │   .../model (retained) └────────────┘      │  4. định kỳ: học lại hệ số       │
  │ máy chủ gửi  │                                            └──────┬──────────────┬────────────┘
  └──────────────┘                                                   │ API /api/v1  │ /admin
                                                                     ▼              ▼
@@ -54,10 +71,11 @@ Viết mới hoàn toàn, **tách riêng khỏi backend của web smartflood.vn 
 | Realtime | Socket.IO, sự kiện `station:update` |
 | Kiểm tra dữ liệu | zod: báo lỗi tiếng Việt cho từng trường |
 | Bản đồ ngoài | OSRM (tìm đường), Overpass/OpenStreetMap (hình dạng con đường để tô màu đường ngập) |
+| Thủy triều (bản 4.0) | API dự báo triều Seamark, trạm Sài Gòn (`TIDE_API_URL`) |
 
 **Đã bỏ so với backend cũ** (theo yêu cầu): đăng nhập/đăng ký/OTP, email cảnh báo, điều khiển còi/bơm. App xem dữ liệu **không cần tài khoản**.
 
-**Công thức dự báo (chốt 29/10/2026):** $\hat H(t+5) = a_0 + a_1 H + a_2 V + a_3 R + a_4 S$ (độ ngập mm, tốc độ thoát nước mm/5 phút, lượng mưa trong 5 phút mm, thủy triều m — bỏ nhiệt độ, độ ẩm, ánh sáng của báo cáo cũ). **Trạm tự dự báo** bằng hệ số đang có; **máy chủ học lại hệ số** mỗi ngày từ dữ liệu lúc đường ngập của chính trạm đó, chỉ nhận khi sai số giảm, rồi gửi xuống trạm. Mọi phiên bản được giữ lại (bảng `node_models`) nên xem được công thức mỗi trạm thay đổi ra sao. Chi tiết: mục 6 và [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md) mục 5.
+**Công thức dự báo (chốt 29/10/2026):** $\hat H(t+5) = a_0 + a_1 H + a_2 V + a_3 R + a_4 S$ (độ ngập mm, tốc độ thoát nước mm/5 phút, lượng mưa trong 5 phút mm, thủy triều m — bỏ nhiệt độ, độ ẩm, ánh sáng của báo cáo cũ). **Bản 4.0: máy chủ dự báo** (chỉ máy chủ có đủ cả mực nước, mưa và triều); bản 3.1: trạm tự dự báo bằng hệ số máy chủ gửi xuống. **Máy chủ học lại hệ số mỗi tuần** từ dữ liệu lúc đường ngập của chính trạm đó, chỉ nhận khi sai số giảm. Mọi phiên bản được giữ lại (bảng `node_models`) nên xem được công thức mỗi trạm thay đổi ra sao. Chi tiết: mục 6 và [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md) mục 5.
 
 ---
 
@@ -118,6 +136,14 @@ Lệnh này tạo 2 trạm thử `TEST-A01` (chỗ trũng, dễ ngập) và `TES
 
 Mỗi dòng log in `TEST-A01: H=… → 5′ …mm, V=…`. Lúc đầu chưa có công thức, trạm thử **tự tính** dự báo (cho nước "chạy thử" 5 phút tới theo kịch bản mưa, triều giả, giống nhóm IoT tự tính), log ghi `(tự tính)`. Trạm thử cũng **nghe hệ số máy chủ gửi xuống** giống trạm thật: máy chủ học xong (Bước 7) thì nó in `TEST-A01 nhận công thức mới v1 từ máy chủ → dùng ngay`, từ đó dự báo bằng công thức đó và log ghi `(v1)`.
 
+**Thử gói tin bản 4.0 (trạm 2 ESP32):**
+
+```bash
+npm run fake-node -- --v4
+```
+
+Mỗi trạm thử giả làm **2 ESP32**: 1 gói `"sensor": "water"` (chỉ mực nước) và 1 gói `"sensor": "rain"` (chỉ mưa), cùng mã trạm. Không gửi triều, V hay dự báo: **máy chủ tự lấy triều** (cần mạng ra `tides.seamark.com.vn`), **lấy V** theo cài đặt trạm và **tự dự báo** khi trạm đã có công thức (Bước 7). Trang admin hiện riêng trạng thái **ESP32 nước** / **ESP32 mưa**, và ô **Triều** ở thanh trên cùng. Lần đo nào chưa dự báo được thì cột "Trường thêm" ghi lý do: `no_rain` (chưa có mưa), `no_tide` (chưa lấy được triều), `no_model` (trạm chưa có công thức).
+
 **Muốn node thử nằm quanh chỗ mình đang ngồi** (để màn "Quanh bạn" của app có dữ liệu): lấy tọa độ trên Google Maps (chuột phải lên bản đồ → bấm dòng số đầu tiên để chép), rồi chạy:
 
 ```bash
@@ -166,7 +192,9 @@ Thử gửi **thiếu `tide_m`** để thấy máy chủ từ chối và ghi lý
 4. Cửa sổ node giả in `TEST-A01 nhận công thức mới v1 từ máy chủ → dùng ngay`. Vài giây sau, bảng công thức trong admin có thêm cột **Trạm bắt đầu dùng**, log node giả đổi `(tự tính)` thành `(v1)`, và app (màn chi tiết trạm) hiện thẻ **Công thức dự đoán riêng của trạm** v1; thẻ dự đoán ghi trạm đang dùng công thức v1.
 5. Bấm **Học lại ngay** lần nữa: công thức mới chỉ được nhận nếu **sai số nhỏ hơn** bản đang dùng, không thì **Nhật ký học lại** ghi rõ "không tốt hơn v1 → giữ v1".
 
-Không bấm thì máy chủ cũng **tự học mỗi ngày lúc 00:30** (đổi giờ bằng `MODEL_RETRAIN_TIME` trong `.env`).
+Với trạm bản 4.0 (`--v4`), bước 4 khác một chút: trạm thử không nhận hệ số. **Máy chủ** dùng ngay công thức v1 để dự báo từ ô 5 phút tiếp theo, cột **Dự đoán** trong admin và ô "Sau 5 phút" trên app có số.
+
+Không bấm thì máy chủ cũng **tự học mỗi tuần, đêm Chủ nhật lúc 00:30**. Đổi trong `.env`: `MODEL_RETRAIN_DAY` (`daily` = mỗi ngày, `0`–`6` = thứ trong tuần, 0 = Chủ nhật) và `MODEL_RETRAIN_TIME`.
 
 ### Xóa dữ liệu thử
 
@@ -248,7 +276,7 @@ Kiểm tra thêm ở `/api/v1/health` (mục `era`: đã kết nối chưa, nh�
 
 - Máy chủ Linux đã cài **Docker** và **Docker Compose v2** (lệnh `docker compose version` chạy được).
 - Mở cổng **3000** (API + admin; hoặc 443 nếu đặt sau Caddy/Nginx) và **1883** (MQTT cho các trạm).
-- Máy chủ ra được Internet, để gọi `router.project-osrm.org` (tìm đường) và `overpass-api.de` (hình dạng con đường).
+- Máy chủ ra được Internet, để gọi `router.project-osrm.org` (tìm đường), `overpass-api.de` (hình dạng con đường) và `tides.seamark.com.vn` (thủy triều cho trạm bản 4.0).
 
 ### Các bước
 
@@ -352,7 +380,7 @@ Một trạm (`/stations`) trông như sau:
 |---|---|---|
 | GET | `/admin/nodes` | Mọi node (kể cả node đang ẩn) + tình trạng MQTT |
 | POST | `/admin/nodes` | Tạo node `{nodeId, name?, latitude?, longitude?, warningCm?, ...}` |
-| PATCH | `/admin/nodes/:nodeId` | Sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện |
+| PATCH | `/admin/nodes/:nodeId` | Sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện, V thoát nước `drainMm5min` (bản 4.0; `null` = mặc định) |
 | POST | `/admin/nodes/:nodeId/retrain` | **Học lại ngay** công thức cho 1 trạm; trả về kết quả + phiên bản mới (nếu có) |
 | GET | `/admin/nodes/:nodeId/training-runs?limit=20` | Nhật ký các lần học lại (kể cả lần giữ công thức cũ, kèm lý do) |
 | GET | `/admin/ingest-errors?limit=100` | Tin nhắn bị từ chối + lý do |
@@ -363,7 +391,7 @@ Một trạm (`/stations`) trông như sau:
 
 ## 5. Cơ sở dữ liệu
 
-File tạo bảng: [`sql/001_create_tables.sql`](sql/001_create_tables.sql), thêm cột cho gói tin bên IoT: [`sql/002_iot_packet_v2.sql`](sql/002_iot_packet_v2.sql), gói tin 3.0 + máy chủ học lại: [`sql/003_server_retraining.sql`](sql/003_server_retraining.sql), gói tin 3.1 (cột V thoát nước): [`sql/004_drain_rate.sql`](sql/004_drain_rate.sql). Xóa dữ liệu cũ (chạy tay 1 lần, không phải migration): [`scripts/sql/xoa_du_lieu_cu_v3_1.sql`](scripts/sql/xoa_du_lieu_cu_v3_1.sql). Mỗi cột đều có chú thích tiếng Việt trong file.
+File tạo bảng: [`sql/001_create_tables.sql`](sql/001_create_tables.sql), thêm cột cho gói tin bên IoT: [`sql/002_iot_packet_v2.sql`](sql/002_iot_packet_v2.sql), gói tin 3.0 + máy chủ học lại: [`sql/003_server_retraining.sql`](sql/003_server_retraining.sql), gói tin 3.1 (cột V thoát nước): [`sql/004_drain_rate.sql`](sql/004_drain_rate.sql), gói tin 4.0 (trạm 2 ESP32, bảng `sensor_samples`, V theo trạm): [`sql/005_two_sensor_stations.sql`](sql/005_two_sensor_stations.sql). Xóa dữ liệu cũ (chạy tay 1 lần, không phải migration): [`scripts/sql/xoa_du_lieu_cu_v3_1.sql`](scripts/sql/xoa_du_lieu_cu_v3_1.sql). Mỗi cột đều có chú thích tiếng Việt trong file.
 
 ```
 nodes (1 dòng = 1 thiết bị)               readings (1 dòng = 1 lần đo)
@@ -395,6 +423,13 @@ created_at, updated_at            │       source (mqtt/import/admin-test), ext
                                          status (published/skipped/failed), reason
                                          pairs_total, samples_used, base_version, new_version
                                          mae_new_cm, mae_old_cm, mae_baseline_cm
+
+sensor_samples (bản 4.0, 1 dòng = 1 gói tin của 1 ESP32): node_id (FK), sensor ('water'/'rain'),
+  measured_at, slot_start (ô 5 phút), water_level_mm HOẶC rain_mm, time_source, source, extra
+  UNIQUE (node_id, sensor, measured_at)
+  → máy chủ gom mỗi ô 5 phút (nước mới nhất + tổng mưa) thành 1 dòng readings (measured_at = slot_start)
+nodes thêm (bản 4.0): drain_mm_5min (V cài theo trạm), last_water_at, last_rain_at
+readings (bản 4.0): tide_cm và lượng mưa được phép NULL (API triều lỗi / ESP32 mưa chưa gửi)
 
 ingest_errors: received_at, channel, topic, payload, reason   ← tin nhắn bị từ chối
 schema_migrations: các file sql/ đã chạy
@@ -430,15 +465,17 @@ Tất cả nằm ở [`src/config/floodRules.ts`](src/config/floodRules.ts). Mu�
 | **"Quanh bạn"** kết luận | Có node ngập trong 2 km → *Có ngập gần bạn* · không có, nhưng có node đang hoạt động → *Chưa ghi nhận ngập* · không có node nào hoạt động → *Chưa đủ dữ liệu* (**không bao giờ** nói "an toàn" khi thiếu dữ liệu) |
 | **Kiểm tra tuyến** | Vùng tránh = vùng ảnh hưởng + 50 m đệm; hỏi OSRM 1 lần lấy tối đa 4 tuyến, không có tuyến sạch thì thử đi vòng 2 bên vùng ngập (thêm 2 lần) |
 | **Đổi đơn vị** gói tin bên IoT | `water_level_mm` ÷ 10 → cm · `tide_m` × 100 → cm · `predicted_water_level_mm` ÷ 10 → cm · `rain_rate_mm_s` × 3600 → mm/giờ · `drain_mm_5min`, `rain_mm`, `rise_rate_mm_min` giữ nguyên |
-| **Học lại công thức** ([`src/config/modelRules.ts`](src/config/modelRules.ts), [`src/training/`](src/training/)) | Mỗi ngày 00:30 giờ VN (`MODEL_RETRAIN_TIME`), dữ liệu 30 ngày gần nhất (`MODEL_TRAINING_DAYS`). Ghép cặp *(lúc t → 5 phút sau, lệch tối đa ±90 s)*, **chỉ giữ cặp đang ngập** (bỏ cặp khô cả 2 lúc). Cần ≥ 30 cặp (`MODEL_MIN_SAMPLES`) và độ ngập 5 phút sau phải dao động ≥ 5 mm. Học trên 80% cũ, kiểm tra trên 20% mới nhất; hệ số kéo về gần hệ số đang dùng (`MODEL_PRIOR_WEIGHT` = 0,2; trạm chưa có công thức thì kéo về $\hat H = H$). **Chỉ dùng số đo có V** (`drain_mm_5min`, gói tin 3.1). **Chỉ nhận khi sai số nhỏ hơn** công thức đang dùng (chưa có thì phải tốt hơn cách đoán "nước giữ nguyên") |
-| **Gửi hệ số xuống trạm** | Topic `smartflood/nodes/<id>/model`, QoS 1, **retained**. MQTT nối lại thì gửi lại bản mới nhất của máy chủ (phòng lỡ mất) |
+| **Dự báo trên máy chủ (bản 4.0)** ([`src/ingest/handleSensorMessage.ts`](src/ingest/handleSensorMessage.ts), [`src/forecast/`](src/forecast/)) | Mỗi ô 5 phút: H = mực nước mới nhất, R = tổng mưa các gói, S = triều nội suy từ bảng Seamark tại đầu ô, V = cài theo trạm (hoặc `DEFAULT_DRAIN_MM_5MIN`). Đủ cả 4 + trạm có công thức → $\hat H(t+5)$ bằng công thức mới nhất. Thiếu thứ gì → **không dự báo**, ghi lý do `extra.forecast_missing` |
+| **Thủy triều (bản 4.0)** ([`src/forecast/tideService.ts`](src/forecast/tideService.ts)) | Tải bảng dự báo triều 15 phút/lần (`TIDE_REFRESH_MIN`), lỗi thì 1 phút thử lại; bảng cũ quá 24 giờ (`TIDE_MAX_AGE_HOURS`) thì không dùng. Chuỗi giờ không ghi múi giờ được hiểu là UTC (như code ESP32 đã thử với API này) |
+| **Học lại công thức** ([`src/config/modelRules.ts`](src/config/modelRules.ts), [`src/training/`](src/training/)) | **Mỗi tuần, Chủ nhật 00:30** giờ VN (`MODEL_RETRAIN_DAY`, `MODEL_RETRAIN_TIME`; `MODEL_RETRAIN_DAY=daily` = mỗi ngày như trước), dữ liệu 30 ngày gần nhất (`MODEL_TRAINING_DAYS`). Ghép cặp *(lúc t → 5 phút sau, lệch tối đa ±90 s)*, **chỉ giữ cặp đang ngập** (bỏ cặp khô cả 2 lúc). Cần ≥ 30 cặp (`MODEL_MIN_SAMPLES`) và độ ngập 5 phút sau phải dao động ≥ 5 mm. Học trên 80% cũ, kiểm tra trên 20% mới nhất; hệ số kéo về gần hệ số đang dùng (`MODEL_PRIOR_WEIGHT` = 0,2; trạm chưa có công thức thì kéo về $\hat H = H$). **Chỉ dùng số đo có V** (`drain_mm_5min`, gói tin 3.1). **Chỉ nhận khi sai số nhỏ hơn** công thức đang dùng (chưa có thì phải tốt hơn cách đoán "nước giữ nguyên") |
+| **Gửi hệ số xuống trạm** | Chỉ trạm bản 3.1 cần (trạm 4.0 không dự báo nên không nghe). Topic `smartflood/nodes/<id>/model`, QoS 1, **retained**. MQTT nối lại thì gửi lại bản mới nhất của máy chủ (phòng lỡ mất) |
 | **Giờ đo** | Node chỉ gửi giờ (`"14:05:30"`) → ghép ngày hôm nay theo giờ VN (gần nửa đêm thì lùi về hôm qua). Giờ node nhanh hơn 5 phút hoặc chậm hơn 15 phút, hay thiếu giờ → dùng giờ máy chủ và ghi lại để bên IoT sửa |
 
 ---
 
 ## 7. Cây thư mục
 
-Đối chiếu file thực tế ngày 30/10/2026. Chú thích sau `#` mô tả trách nhiệm của file. Không liệt kê thư viện `node_modules/`, dữ liệu chạy `data/`, kết quả biên dịch `dist/` hoặc cấu hình bí mật `.env`.
+Đối chiếu file thực tế ngày 03/12/2026 (nhánh bản 4.0). Chú thích sau `#` mô tả trách nhiệm của file. Không liệt kê thư viện `node_modules/`, dữ liệu chạy `data/`, kết quả biên dịch `dist/` hoặc cấu hình bí mật `.env`.
 
 ```text
 backend/
@@ -467,7 +504,8 @@ backend/
 │   ├── 001_create_tables.sql  # Tạo 4 bảng: nodes, readings, node_models, ingest_errors
 │   ├── 002_iot_packet_v2.sql  # Thêm cột lượng mưa + cường độ mưa cho gói tin bên IoT (26/10)
 │   ├── 003_server_retraining.sql  # Gói tin 3.0 (tốc độ dâng) + máy chủ học lại: thêm cột, bảng nhật ký học (28/10)
-│   └── 004_drain_rate.sql  # Thêm cột drain_mm_5min cho V thoát nước của gói tin 3.1
+│   ├── 004_drain_rate.sql  # Thêm cột drain_mm_5min cho V thoát nước của gói tin 3.1
+│   └── 005_two_sensor_stations.sql  # Bản 4.0: bảng sensor_samples, V theo trạm, lần cuối từng ESP32; triều/mưa được NULL
 ├── src/  # Nhóm src
 │   ├── config/  # Nhóm config
 │   │   ├── appConfig.ts  # Đọc biến môi trường cho API, DB, MQTT, E-Ra và lịch học lại
@@ -495,6 +533,11 @@ backend/
 │   │   ├── readEraValues.ts  # Đọc giá trị từ dạng JSON hoặc config ID của E-Ra
 │   │   ├── startEraBridge.ts  # Kết nối broker E-Ra, nhận tin rồi chuyển qua bộ gom dữ liệu
 │   │   └── startEraBridgeFromConfig.ts  # Đọc cấu hình E-Ra, kiểm tra ánh xạ và khởi động cầu nối khi có token
+│   ├── forecast/  # Bản 4.0: máy chủ tự lấy thủy triều và tự dự báo
+│   │   ├── forecastDepth.ts  # Dự báo độ ngập 5 phút tới bằng công thức mới nhất của trạm; chưa có công thức → null
+│   │   ├── parseTideSeries.ts  # Đọc JSON bảng triều Seamark, nội suy mực triều tại 1 thời điểm
+│   │   ├── TideSeries.ts  # Kiểu bảng triều: mốc bắt đầu, bước, các giá trị (m)
+│   │   └── tideService.ts  # Tải bảng triều định kỳ, giữ bản mới nhất, trả mực triều theo thời điểm
 │   ├── geo/  # Nhóm geo
 │   │   ├── clipPathToCircle.ts  # Cắt đường gấp khúc thành các phần nằm trong vòng tròn vùng ảnh hưởng
 │   │   ├── distanceInMeters.ts  # Tính khoảng cách đường chim bay giữa hai tọa độ
@@ -510,7 +553,8 @@ backend/
 │   │   └── requireAdminKey.ts  # Kiểm tra header x-admin-key trước khi cho gọi API quản trị
 │   ├── ingest/  # Nhóm ingest
 │   │   ├── describeSchemaIssues.ts  # Đổi lỗi kiểm tra dữ liệu của thư viện zod thành câu tiếng Việt dễ hiểu.
-│   │   ├── handleNodeMessage.ts  # Nhận tin, chuẩn hóa, lưu trạm/số đo/mô hình, ghi lỗi và phát realtime
+│   │   ├── handleNodeMessage.ts  # Nhận tin, chuẩn hóa, lưu trạm/số đo/mô hình, ghi lỗi và phát realtime; gói có "sensor" → bản 4.0
+│   │   ├── handleSensorMessage.ts  # Bản 4.0: lưu gói của 1 ESP32, ghép ô 5 phút, lấy triều + V, dự báo, phát realtime
 │   │   ├── IngestRejection.ts  # Lỗi "tin nhắn không hợp lệ" kèm lý do tiếng Việt
 │   │   ├── IngestResult.ts  # Kết quả xử lý 1 tin nhắn của node.
 │   │   ├── nodeMessageSchema.ts  # Khai báo trường và giới hạn bằng Zod; parseNodeMessage kiểm tra trường bắt buộc
@@ -518,8 +562,11 @@ backend/
 │   │   ├── parseDateText.ts  # Đọc ngày theo dạng năm-tháng-ngày hoặc ngày/tháng/năm
 │   │   ├── ParsedNodeMessage.ts  # 1 tin nhắn của node SAU KHI đã kiểm tra hợp lệ và chuẩn hóa — sẵn sàng lưu vào DB.
 │   │   ├── parseNodeMessage.ts  # Kiểm tra ID, ngập/mưa/triều/V, thời gian và đổi đơn vị trước khi lưu
+│   │   ├── ParsedSensorMessage.ts  # Bản 4.0: 1 gói tin của 1 ESP32 (water / rain) sau khi kiểm tra
+│   │   ├── parseSensorMessage.ts  # Bản 4.0: kiểm tra gói "water"/"rain", từ chối trường máy chủ tự lo (triều, V, dự báo)
 │   │   ├── parseTimeValue.ts  # Đọc thời gian dạng ISO 8601 hoặc số Unix (kiểu cũ)
 │   │   ├── resolveMeasuredAt.ts  # Chọn giờ thiết bị hoặc giờ nhận, xử lý giờ thiếu ngày và đồng hồ lệch
+│   │   ├── toSlotStart.ts  # Bản 4.0: đầu ô 5 phút chứa 1 thời điểm (17:07 → 17:05)
 │   │   └── vietnamTime.ts  # Ghép ngày + giờ theo giờ Việt Nam (UTC+7)
 │   ├── mappers/  # Nhóm mappers
 │   │   ├── toModelDto.ts  # Đổi 1 dòng bảng node_models sang dạng gửi cho app.
@@ -563,7 +610,12 @@ backend/
 │   │   │   └── updateNode.ts  # Cập nhật các trường quản trị gửi lên; giữ nguyên trường không gửi
 │   │   ├── readings/  # Nhóm readings
 │   │   │   ├── insertReading.ts  # LƯU 1 LẦN ĐO. Trả về true nếu lưu mới, false nếu đã có lần đo cùng node + cùng thời điểm
-│   │   │   └── listReadings.ts  # LỊCH SỬ ĐO của 1 node trong khoảng [from, to], tối đa `limit` lần đo MỚI NHẤT,
+│   │   │   ├── listReadings.ts  # LỊCH SỬ ĐO của 1 node trong khoảng [from, to], tối đa `limit` lần đo MỚI NHẤT,
+│   │   │   └── upsertSlotReading.ts  # Bản 4.0: ghi/ghi đè dòng readings của 1 ô 5 phút đã ghép
+│   │   ├── sensors/  # Bản 4.0: gói tin của từng ESP32
+│   │   │   ├── insertSensorSample.ts  # Lưu nguyên 1 gói tin; trùng ESP32 + thời điểm thì bỏ qua
+│   │   │   ├── summarizeSlot.ts  # Gom 1 ô 5 phút: mực nước mới nhất + tổng mưa
+│   │   │   └── touchSensorLastSeen.ts  # Ghi lần cuối nhận của trạm và của ESP32 vừa gửi
 │   │   └── training/  # Nhóm training
 │   │       ├── insertTrainingRun.ts  # Ghi 1 dòng nhật ký học (kể cả lần học không ra công thức mới).
 │   │       ├── listNodesToRetrain.ts  # Chọn trạm được bật và có dữ liệu trong kỳ để học tự động
@@ -606,9 +658,9 @@ backend/
 │   ├── training/  # Nhóm training
 │   │   ├── fitLinearModel.ts  # Học hồi quy có kéo về hệ số cũ; không ràng buộc dấu âm của hệ số V
 │   │   ├── measureErrors.ts  # Tính MAE, RMSE và R² từ số dự báo so với số đo
-│   │   ├── msUntilNextVietnamTime.ts  # Tính thời gian còn lại tới giờ học tiếp theo theo UTC+7
+│   │   ├── msUntilNextVietnamTime.ts  # Tính thời gian còn lại tới giờ học tiếp theo theo UTC+7 (mỗi ngày hoặc 1 thứ trong tuần)
 │   │   ├── predictWithCoefficients.ts  # Tính dự báo từ H/V/R/S và chặn độ ngập dự báo dưới 0
-│   │   ├── scheduleDailyRetraining.ts  # TỰ HỌC LẠI MỖI NGÀY vào giờ `timeText` ("00:30" = 0 giờ 30 đêm, giờ Việt Nam).
+│   │   ├── scheduleRetraining.ts  # TỰ HỌC LẠI ĐỊNH KỲ: mỗi tuần (mặc định CN 00:30) hoặc mỗi ngày, theo MODEL_RETRAIN_DAY
 │   │   ├── solveLinearSystem.ts  # Giải hệ tuyến tính bằng khử Gauss có đổi hàng
 │   │   ├── toCoefficientVector.ts  # Lấy hệ số [a0, aH, aV, aR, aS] từ 1 phiên bản công thức để học tiếp.
 │   │   ├── toTrainingSamples.ts  # Bỏ cặp thiếu số liệu và cặp khô cả hai thời điểm; giữ cặp bắt đầu ngập
@@ -647,11 +699,12 @@ backend/
 
 1. `src/server.ts`: khởi tạo DB, migration, HTTP, MQTT, E-Ra và lịch học.
 2. `src/mqtt/subscribeNodeMessages.ts` → `src/ingest/handleNodeMessage.ts` → `parseNodeMessage.ts`: nhận JSON, kiểm tra và đổi đơn vị.
+   Bản 4.0 (gói có `sensor`): `parseSensorMessage.ts` → `handleSensorMessage.ts` → `summarizeSlot.ts` + `tideService.ts` + `forecastDepth.ts` → `upsertSlotReading.ts`.
 3. `src/repositories/`: ghi số đo, thông tin trạm và phiên bản công thức vào DB.
 4. `src/mappers/toStationDto.ts` và `src/realtime/`: dựng dữ liệu trả API và sự kiện `station:update`.
 5. `src/training/trainNodeModel.ts` → `fitLinearModel.ts` → `src/mqtt/publishNodeModel.ts`: học lại rồi gửi hệ số về trạm.
 
-`sql/001` đến `sql/004` được `runMigrations.ts` chạy theo phiên bản. `scripts/sql/xoa_du_lieu_cu_v3_1.sql` là tác vụ xóa thủ công, không nằm trong luồng khởi động.
+`sql/001` đến `sql/005` được `runMigrations.ts` chạy theo phiên bản. `scripts/sql/xoa_du_lieu_cu_v3_1.sql` là tác vụ xóa thủ công, không nằm trong luồng khởi động.
 
 ---
 
@@ -661,7 +714,7 @@ backend/
 |---|---|
 | Đổi ngưỡng ngập mặc định, bán kính vùng ảnh hưởng, quy tắc online/offline | `src/config/floodRules.ts` |
 | Đổi ngưỡng / vị trí **1 node cụ thể** | Trang admin → Xem / Sửa (không cần sửa code) |
-| Node gửi thêm trường mới và muốn có cột riêng | **file mới** `sql/005_...sql` (004 đã dùng cho V thoát nước) (thêm cột, không sửa file cũ) + `src/ingest/parseNodeMessage.ts` + `src/ingest/nodeMessageSchema.ts` + `src/repositories/readings/insertReading.ts` + `src/types/ReadingRecord.ts` + `src/mappers/toReadingDto.ts` |
+| Node gửi thêm trường mới và muốn có cột riêng | **file mới** `sql/006_...sql` (005 đã dùng cho bản 4.0) (thêm cột, không sửa file cũ) + `src/ingest/parseNodeMessage.ts` + `src/ingest/nodeMessageSchema.ts` + `src/repositories/readings/insertReading.ts` + `src/types/ReadingRecord.ts` + `src/mappers/toReadingDto.ts` |
 | Đổi khoảng giá trị hợp lệ của 1 trường | `src/ingest/nodeMessageSchema.ts` |
 | Bên IoT đổi tên trường / đơn vị gửi lên | `src/ingest/nodeMessageSchema.ts` (tên, khoảng) + `src/ingest/parseNodeMessage.ts` (đổi đơn vị) + [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md) |
 | Đổi cách xử lý giờ trạm gửi | `src/ingest/resolveMeasuredAt.ts` + `DEVICE_CLOCK_*` trong `src/config/floodRules.ts` |
@@ -669,7 +722,10 @@ backend/
 | Đổi loại đường được tô màu | `src/roads/fetchRoadsAround.ts` (biến `ROAD_TYPES`) |
 | Đổi câu thông báo kiểm tra tuyến | `src/routing/checkRoute.ts` |
 | Giao diện trang admin | `public/admin/admin.js`, `admin.css` |
-| Đổi giờ tự học, số ngày dữ liệu, số mẫu tối thiểu, độ "kéo về hệ số cũ" | `.env`: `MODEL_RETRAIN_TIME`, `MODEL_TRAINING_DAYS`, `MODEL_MIN_SAMPLES`, `MODEL_PRIOR_WEIGHT` (không cần sửa code) |
+| Bản 4.0: đổi nguồn thủy triều, chu kỳ tải triều, V mặc định | `.env`: `TIDE_API_URL`, `TIDE_REFRESH_MIN`, `TIDE_MAX_AGE_HOURS`, `DEFAULT_DRAIN_MM_5MIN`; V riêng từng trạm: trang admin → Xem / Sửa |
+| Bản 4.0: đổi cách ghép 2 ESP32 (mực nước lấy lần cuối, mưa cộng dồn) | `src/repositories/sensors/summarizeSlot.ts`; độ dài ô: `src/ingest/toSlotStart.ts` |
+| Bản 4.0: đổi khi nào máy chủ dự báo / không dự báo | `src/ingest/handleSensorMessage.ts`, `src/forecast/forecastDepth.ts` |
+| Đổi ngày/giờ tự học, số ngày dữ liệu, số mẫu tối thiểu, độ "kéo về hệ số cũ" | `.env`: `MODEL_RETRAIN_DAY`, `MODEL_RETRAIN_TIME`, `MODEL_TRAINING_DAYS`, `MODEL_MIN_SAMPLES`, `MODEL_PRIOR_WEIGHT` (không cần sửa code) |
 | Thêm/bớt biến trong công thức dự báo | `src/config/modelRules.ts` (`MODEL_VARIABLES`) + câu SQL trong `src/repositories/training/listTrainingPairs.ts` + `src/training/toTrainingSamples.ts` + [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md) mục 5 (báo bên IoT) |
 | Đổi cách chọn mẫu học (vd ngưỡng "đang ngập") | `src/training/toTrainingSamples.ts` |
 | Đổi điều kiện nhận công thức mới | `src/training/trainNodeModel.ts` (bước 5) |
@@ -705,8 +761,11 @@ Kiểm tra lỗi kiểu trước khi gửi code: `npm run typecheck` (không in 
 - **Chưa có điều khiển còi/bơm.** Đường gửi ngược xuống trạm đã có (topic `.../model`), nhưng chưa làm lệnh điều khiển.
 - **MQTT chưa mã hóa TLS** (mục 3).
 - **OSRM và Overpass là dịch vụ miễn phí dùng chung**, có thể chậm hoặc từ chối khi quá tải; backend đã có giới hạn số lần gọi và phương án dự phòng. Dùng thật lâu dài thì nên tự dựng OSRM.
+- **Bản 4.0 dựa vào API thủy triều Seamark.** API lỗi hoặc máy chủ không ra được Internet thì trạm 2 ESP32 vẫn có độ ngập nhưng **không có dự báo** (`forecast_missing: no_tide`), và các mốc đó không dùng để học. Cách đọc giờ của API (chuỗi không ghi múi giờ = UTC) lấy theo code ESP32 bản 3.1 đã chạy thử, **chưa đối chiếu lại** với tài liệu của Seamark.
+- **Bản 4.0 ghép 2 ESP32 theo đồng hồ của chúng.** ESP32 lệch giờ thì gói mưa và gói mực nước rơi vào 2 ô 5 phút khác nhau, mốc đó thiếu mưa nên không dự báo. Bắt buộc đồng bộ NTP đúng giờ VN (`configTzTime("ICT-7", ...)`).
 - **Công thức là hồi quy tuyến tính đơn giản**, chưa có hệ số ban đầu: trạm chỉ dự báo sau khi máy chủ có **ít nhất ~2,5 giờ dữ liệu lúc đường ngập**. Mùa khô có thể nhiều tuần không học được gì — đó là đúng, không phải lỗi. Sai số ghi trong admin/app đo trên chính dữ liệu của trạm, **không phải** kết quả kiểm chứng độc lập.
 - **Học từ dữ liệu giả thì công thức cũng là giả**: node giả `TEST-...` chỉ để xem vòng học chạy, hệ số học ra không có ý nghĩa thật. Không đưa số liệu đó vào báo cáo.
 - **Một số câu hỏi về dữ liệu chưa có câu trả lời** (mực nước đo so với mốc nào, lượng mưa về 0 khi nào, triều so với mốc nào...): xem mục 10 của [IOT_DATA_FORMAT.md](IOT_DATA_FORMAT.md).
 - **Dữ liệu từ `npm run fake-node` là dữ liệu giả**: mã trạm `TEST-...`, có `"is_test": true`, trang admin gắn nhãn **THỬ**. **Không** chạy lệnh này vào máy chủ thật.
+- Kiểm thử bản 4.0 (03/12/2026): `npm run typecheck`; chạy thật với PGlite + MQTT nhúng + API triều giả lập: gói `water` rồi `rain` ghép đúng 1 ô 5 phút (mưa cộng dồn, gói trùng bị bỏ), có công thức thì máy chủ dự báo đúng theo hệ số, gói gửi kèm `tide_m` / `rain_mm` sai loại bị từ chối kèm lý do, admin hiện trạng thái 2 ESP32. **Chưa** thử với API Seamark thật (máy dùng để viết code không ra được tên miền đó), **chưa** thử với 2 ESP32 thật và **chưa** deploy lên máy chủ.
 - Ghi nhận kiểm thử từ README trước lần rà soát tài liệu 30/10/2026 (không phải lần chạy lại trong đợt sửa README này): `npm run typecheck`, chạy thật với PGlite và với PostgreSQL 16, MQTT, toàn bộ API, trang admin, nhập file JSON/CSV. Vòng học lại (28/10): chạy thật với trạm giả qua MQTT nhúng — bấm "Học lại ngay" và tự học theo giờ hẹn đều ra phiên bản mới, gửi xuống trạm giả, trạm giả dùng ngay và báo lại `model_version`; nâng cấp DB bản cũ lên bản mới giữ nguyên dữ liệu; với Mosquitto thật + file `acl` mới: backend gửi được hệ số, tài khoản trạm đọc được nhưng **không ghi được** topic `.../model`. **Chưa** chạy thử bằng `docker compose` (máy dùng để viết code không tải được image Docker), nên lần deploy đầu cần để ý log.

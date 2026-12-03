@@ -11,7 +11,9 @@ import { getFloodedRoadsForStation } from '../roads/getFloodedRoadsForStation.js
 import { loadStations } from '../services/loadStations.js';
 import { IngestRejection } from './IngestRejection.js';
 import type { IngestResult } from './IngestResult.js';
+import { handleSensorMessage } from './handleSensorMessage.js';
 import { parseNodeMessage } from './parseNodeMessage.js';
+import { parseSensorMessage } from './parseSensorMessage.js';
 
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 
@@ -52,6 +54,16 @@ export async function handleNodeMessage(incoming: IncomingMessage): Promise<Inge
       }
     }
 
+    // Bản 4.0: có trường "sensor" → gói tin của 1 trong 2 ESP32 của trạm, máy chủ tự ghép + dự báo.
+    if (isSensorPacket(body)) {
+      const sensorMessage = parseSensorMessage(body, {
+        nodeIdFromTopic: incoming.nodeIdFromTopic,
+        receivedAt,
+        mustHaveDeviceTime: !isLive,
+      });
+      return await handleSensorMessage(sensorMessage, incoming.channel, receivedAt);
+    }
+
     const message = parseNodeMessage(body, {
       nodeIdFromTopic: incoming.nodeIdFromTopic,
       receivedAt,
@@ -86,4 +98,9 @@ export async function handleNodeMessage(incoming: IncomingMessage): Promise<Inge
     if (isLive) await insertIngestError(incoming.channel, incoming.topic, payloadText, error.message);
     return { ok: false, reason: error.message };
   }
+}
+
+/** Gói tin bản 4.0 = object JSON có trường "sensor". */
+function isSensorPacket(body: unknown): boolean {
+  return body !== null && typeof body === 'object' && !Array.isArray(body) && 'sensor' in body;
 }

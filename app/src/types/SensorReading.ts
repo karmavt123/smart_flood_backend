@@ -27,9 +27,19 @@ export interface SensorReading {
   batteryPct: number | null;
   /** Cường độ sóng Wi-Fi trạm bắt được (dBm). */
   rssiDbm: number | null;
-  /** Độ sâu ngập TRẠM TỰ DỰ ĐOÁN sau `forecastMinutes` phút (cm), bằng công thức máy chủ gửi xuống. */
+  /**
+   * Độ sâu ngập dự đoán sau `forecastMinutes` phút (cm). Trạm 1 ESP32 (gói tin 3.1): trạm tự tính bằng công thức
+   * máy chủ gửi xuống. Trạm 2 ESP32 (gói tin 4.0): MÁY CHỦ tự tính — xem `forecastBy`.
+   */
   predictedDepthCm: number | null;
   forecastMinutes: number | null;
   /** Dự đoán bằng phiên bản công thức nào. */
   modelVersion: number | null;
+  /** Ai tính dự đoán: "station" = trạm tự tính (gói tin 3.1), "server" = máy chủ tính (gói tin 4.0, trạm 2 ESP32). */
+  forecastBy: 'station' | 'server';
+  /**
+   * Gói tin 4.0: vì sao máy chủ chưa dự báo lần đo này — "no_rain" (ESP32 mưa chưa gửi), "no_tide" (chưa lấy được
+   * thủy triều), "no_model" (trạm chưa có công thức). null = có dự báo hoặc trạm kiểu cũ.
+   */
+  forecastMissing: 'no_rain' | 'no_tide' | 'no_model' | null;
 }

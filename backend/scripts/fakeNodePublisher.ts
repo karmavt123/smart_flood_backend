@@ -16,6 +16,8 @@
  *   npm run fake-node -- --lat 10.80 --lng 106.68       → đặt các trạm thử quanh vị trí khác (vd nhà/trường của bạn)
  *   npm run fake-node -- --interval 10                  → 10 giây gửi 1 lần
  *   npm run fake-node -- --url mqtt://host:1883 --username u --password p
+ *   npm run fake-node -- --v4                           → GÓI TIN 4.0: mỗi trạm thử giả làm 2 ESP32 (1 gửi mực nước, 1 gửi mưa),
+ *                                                          không gửi triều / V / dự báo — máy chủ tự lo (xem IOT_DATA_FORMAT.md)
  *
  * Trạm thật gửi 5 PHÚT 1 lần; trạm giả gửi 5 GIÂY 1 lần cho nhanh có dữ liệu. Thời gian vẫn là giờ thật,
  * nên chạy khoảng 15 phút là máy chủ đủ mẫu để bấm "Học lại ngay" ở trang admin.
@@ -43,6 +45,8 @@ const username = readArg('username', '');
 const password = readArg('password', '');
 const apiUrl = readArg('api', `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
 const adminKey = readArg('key', process.env.ADMIN_API_KEY || 'dev-admin-key');
+/** --v4: giả lập trạm bản 4.0 (2 ESP32 / trạm, máy chủ tự lấy triều và tự dự báo). */
+const packetV4 = process.argv.includes('--v4');
 
 /** Tốc độ dâng tính trên 5 phút, dự báo cho 5 phút tới — giống trạm thật. */
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
@@ -145,6 +149,17 @@ function tick() {
     const drainMm = sumLast5Minutes(node.drainLog, now);
     const rainMm = sumLast5Minutes(node.rainLog, now);
 
+    if (packetV4) {
+      // Bản 4.0: ESP32 mực nước và ESP32 mưa gửi riêng, cùng mã trạm. rain_mm = mưa từ lần gửi trước tới giờ.
+      const common = { id: node.id, date: vietnamDateNow(), time: vietnamClockNow(), is_test: true };
+      const water = { ...common, sensor: 'water', water_level_mm: levelMm, location: node.location };
+      const rain = { ...common, sensor: 'rain', rain_mm: round((rainRateMmH / 3600) * intervalSec, 3) };
+      client.publish(`smartflood/nodes/${node.id}/data`, JSON.stringify(water), { qos: 1 });
+      client.publish(`smartflood/nodes/${node.id}/data`, JSON.stringify(rain), { qos: 1 });
+      sent.push(`${node.id}: nước ${levelMm} mm, mưa ${rain.rain_mm} mm`);
+      continue;
+    }
+
     const message: Record<string, unknown> = {
       id: node.id,
       date: vietnamDateNow(),
@@ -235,8 +250,13 @@ client.on('connect', async () => {
   started = true;
   await moveTestNodes();
   console.log(`[fake-node] Đã nối ${url}. Gửi ${nodes.length} trạm thử quanh (${centerLat}, ${centerLng}) mỗi ${intervalSec} giây.`);
-  console.log('[fake-node] Gói tin 3.1: H, dự báo sau 5 phút, V (thoát nước), R (mưa 5 phút), S (triều).');
-  console.log('[fake-node] Chưa có công thức → trạm giả TỰ TÍNH dự báo. Chạy ~15 phút rồi bấm "Học lại ngay" ở admin để dùng công thức máy chủ.');
+  if (packetV4) {
+    console.log('[fake-node] Gói tin 4.0: mỗi trạm 2 gói (sensor "water" + sensor "rain"). Máy chủ tự lấy triều, V và tự dự báo.');
+    console.log('[fake-node] Chưa có công thức → máy chủ chưa dự báo. Chạy đủ lâu rồi bấm "Học lại ngay" ở admin.');
+  } else {
+    console.log('[fake-node] Gói tin 3.1: H, dự báo sau 5 phút, V (thoát nước), R (mưa 5 phút), S (triều).');
+    console.log('[fake-node] Chưa có công thức → trạm giả TỰ TÍNH dự báo. Chạy ~15 phút rồi bấm "Học lại ngay" ở admin để dùng công thức máy chủ.');
+  }
   tick();
   setInterval(tick, intervalSec * 1000);
 });

@@ -1,9 +1,17 @@
 # Đặc tả dữ liệu trạm ↔ máy chủ SmartFlood
 
-> Gửi cho **bên IoT** (firmware trạm ESP32). **Phiên bản 3.1, ngày 29/10/2026.**
+> Gửi cho **bên IoT** (firmware trạm ESP32). **Phiên bản 4.0, ngày 03/12/2026.**
 > Tin nhắn sai định dạng **không bị mất âm thầm**: máy chủ ghi lại kèm lý do ở trang `/admin` → **Tin nhắn lỗi**.
 >
-> **Đổi gì so với bản 3.0 (28/10):**
+> **Bản 4.0 (03/12) đổi gì so với bản 3.1 (29/10):** xem **mục 0** ngay dưới đây.
+> - **Mỗi trạm có 2 ESP32 độc lập**: ESP32 số 1 chỉ đo **mực nước**, ESP32 số 2 chỉ đo **lượng mưa**. Cả 2 dùng **chung mã trạm** và chung topic, mỗi gói tin có thêm trường **`sensor`** = `"water"` hoặc `"rain"`.
+> - **Máy chủ tự lấy thủy triều** qua API Seamark. ESP32 **không** gửi `tide_m` nữa.
+> - **V (thoát nước) cài theo từng trạm** ở trang admin. ESP32 **không** gửi `drain_mm_5min` nữa.
+> - **Máy chủ tự dự báo** độ ngập 5 phút tới bằng công thức mới nhất. ESP32 **không** gửi `predicted_water_level_mm`, `model_version`, và **không cần** nghe topic `.../model` nữa.
+> - **Máy chủ học lại công thức mỗi tuần** (đêm Chủ nhật 00:30) thay vì mỗi ngày.
+> - Gói tin bản 3.1 trở về trước **vẫn nhận** như cũ (mục 3 trở đi), để trạm `TEST-WOKWI` chạy tiếp được trong lúc chuyển.
+>
+> **Bản 3.1 (29/10) đổi gì so với bản 3.0 (28/10):**
 > - **V đổi nghĩa:** không còn là tốc độ dâng mà là **tốc độ thoát nước qua cống rãnh**, đơn vị **mm/5 phút**, gửi ở trường mới **`drain_mm_5min`** — **bắt buộc**. Trạm **tự tính** V, máy chủ chỉ nhận và hiển thị. Bỏ `rise_rate_mm_min`.
 > - **R** (`rain_mm`) chốt là **lượng mưa trong 5 phút** (mm/5 phút).
 > - Gói tin đủ **5 thành phần của công thức**: H, $\hat H$ (dự báo sau 5 phút), V, R, S.
@@ -19,6 +27,105 @@
 > - **Máy chủ học lại hệ số mỗi ngày** rồi gửi xuống trạm qua topic mới `smartflood/nodes/<id>/model` (mục 5.3).
 
 ---
+
+## 0. Gói tin bản 4.0 — trạm 2 ESP32, máy chủ dự báo
+
+### 0.1. Dữ liệu đi đường nào
+
+```
+ESP32 số 1 (siêu âm)  ─ mực nước, 5 phút/lần ─┐
+                                               ├─ Wi-Fi + MQTT ─▶ Máy chủ ─▶ PostgreSQL ─▶ App / admin
+ESP32 số 2 (loadcell) ─ lượng mưa, 5 phút/lần ─┘                  │
+                                                                   ├─ tự lấy thủy triều (API Seamark, 15 phút/lần)
+                                                                   ├─ ghép nước + mưa + triều + V theo từng ô 5 phút
+                                                                   ├─ dự báo độ ngập 5 phút tới
+                                                                   └─ mỗi tuần (CN 00:30): học lại công thức
+```
+
+### 0.2. Kết nối
+
+Giống bản 3.1 (mục 2): broker, cổng, tài khoản `smartflood-gateway`. Cả 2 ESP32 gửi lên **cùng 1 topic của trạm**:
+
+```
+smartflood/nodes/<mã trạm>/data        vd smartflood/nodes/Q1/data
+```
+
+`client id` MQTT của 2 ESP32 phải **khác nhau** (vd `station-Q1-water`, `station-Q1-rain`), nếu trùng broker sẽ đá 1 con ra.
+
+### 0.3. Hai loại gói tin
+
+**ESP32 số 1 — mực nước:**
+
+```json
+{ "id": "Q1", "sensor": "water", "date": "2026-12-03", "time": "17:05:02", "water_level_mm": 125 }
+```
+
+**ESP32 số 2 — lượng mưa:**
+
+```json
+{ "id": "Q1", "sensor": "rain", "date": "2026-12-03", "time": "17:05:04", "rain_mm": 2.4 }
+```
+
+| Trường | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `id` | ✓ | Mã trạm, **giống nhau** ở 2 ESP32 của cùng 1 trạm, khớp với topic |
+| `sensor` | ✓ | `"water"` (ESP32 mực nước) hoặc `"rain"` (ESP32 mưa) |
+| `date`, `time` | nên có | Giờ đo **theo giờ Việt Nam**, `"2026-12-03"` + `"17:05:02"`. Thiếu hoặc sai thì máy chủ dùng giờ lúc nhận |
+| `water_level_mm` | ✓ với `water` | **Độ sâu nước trên mặt đường** (mm), đường khô = 0 — **không phải** khoảng cách cảm biến đo được |
+| `rain_mm` | ✓ với `rain` | Lượng mưa **từ lần gửi trước tới lần này** (mm), ≥ 0. Gửi 5 phút/lần thì = mưa trong 5 phút |
+| `location` | không | `{ "lat": 10.77, "lng": 106.69 }` — chỉ dùng khi trạm chưa có vị trí (admin nhập thì ưu tiên admin) |
+| `battery_pct`, `rssi_dbm`, … | không | Lưu kèm gói tin của ESP32 đó để kiểm tra |
+
+**Gửi kèm những trường sau thì bị từ chối** (máy chủ tự lo, 2 nguồn số liệu dễ lệch nhau): `tide_m`, `drain_mm_5min`, `predicted_water_level_mm`, `model_version`, `model`. ESP32 mực nước gửi kèm `rain_mm`, hoặc ESP32 mưa gửi kèm `water_level_mm`, cũng bị từ chối.
+
+**Đo không được** (cảm biến lỗi, bình mưa đang xả) → **không gửi gói đó**. Đừng gửi 0 thay: 0 nghĩa là đo được 0 thật.
+
+### 0.4. Giờ gửi và cách máy chủ ghép
+
+- Máy chủ chia thời gian thành **ô 5 phút** theo đồng hồ: 17:00–17:05, 17:05–17:10, … Gói tin rơi vào ô nào theo `time` của nó.
+- Trong 1 ô: **mực nước** lấy lần đo **mới nhất**, **mưa** lấy **tổng** các gói. Nhờ vậy ESP32 gửi nhanh hơn (vd 5 giây/lần khi demo) vẫn ghép đúng.
+- 2 ESP32 nên gửi **ngay sau mỗi mốc 5 phút** (17:05:00–17:05:59). Hàm `denLucGui5Phut()` trong `firmware/ham_gui_v4/gui_so_do_v4.h` làm sẵn việc này.
+- **Đồng hồ phải đúng giờ VN.** Dùng `configTzTime("ICT-7", "pool.ntp.org", "time.google.com")`. **Không** dùng `configTime(0, 0, ...)`: lệnh này đặt lại múi giờ UTC, giờ gửi lên bị lệch 7 tiếng (lỗi đã gặp ngày 30/11).
+
+### 0.5. Máy chủ làm gì với mỗi ô 5 phút
+
+| Có trong ô | Kết quả |
+|---|---|
+| Chỉ có mưa | Chờ — chưa ghi gì, gói mực nước tới sẽ ghép |
+| Có mực nước | Ghi lần đo: độ ngập, mức ngập, triều (máy chủ tự lấy), V (cài theo trạm) → app thấy ngay |
+| Mực nước + mưa + triều + trạm đã có công thức | **Máy chủ dự báo** độ ngập 5 phút tới, app hiện ô "Sau 5 phút" |
+| Thiếu mưa / thiếu triều / chưa có công thức | **Không dự báo** (không đoán bừa). Lý do ghi ở `extra.forecast_missing`: `no_rain`, `no_tide`, `no_model` |
+
+Công thức giữ nguyên bản 3.1 (mục 5.1): $\hat H(t+5) = a_0 + a_H H + a_V V + a_R R + a_S S$, đơn vị H mm, V mm/5 phút, R mm/5 phút, S m.
+
+**Trạm mới chưa có công thức** thì chưa có dự báo. Máy chủ học lần đầu khi đủ dữ liệu lúc ngập (`MODEL_MIN_SAMPLES`, mặc định 30 ô 5 phút đang ngập = 2,5 giờ). Muốn học ngay thì bấm **Học lại ngay** ở trang admin.
+
+### 0.6. Trang admin thấy gì
+
+- Cột **Kết nối** hiện riêng **ESP32 nước** và **ESP32 mưa** (con nào mất kết nối là thấy ngay).
+- Thanh trên cùng có ô **Triều**: tải bảng triều lúc nào, có lỗi không.
+- **Xem / Sửa** trạm có ô **V – thoát nước (mm/5 phút)**. Để trống = dùng mặc định máy chủ (`DEFAULT_DRAIN_MM_5MIN`, 1,365).
+
+### 0.7. Thử không cần phần cứng
+
+```bash
+npm run fake-node -- --v4      # 2 trạm thử, mỗi trạm giả làm 2 ESP32
+```
+
+### 0.8. Checklist bản 4.0 cho bên IoT
+
+- [ ] 2 ESP32 cùng `id` trạm, khác `client id` MQTT
+- [ ] Gói tin có `sensor`: `"water"` hoặc `"rain"`
+- [ ] ESP32 nước gửi `water_level_mm` là **độ sâu nước**, không phải khoảng cách
+- [ ] ESP32 mưa gửi `rain_mm` là mưa **từ lần gửi trước**, không âm
+- [ ] **Bỏ** gọi API thủy triều, bỏ tính dự báo, bỏ nghe topic `.../model`
+- [ ] `configTzTime("ICT-7", ...)`, gửi ngay sau mỗi mốc 5 phút
+- [ ] Đo lỗi thì **không gửi**, không gửi 0
+- [ ] Mật khẩu Wi-Fi / MQTT để trong `secrets.h`, không commit
+
+---
+
+> **Từ mục 1 trở xuống: đặc tả bản 3.1 (trạm 1 ESP32).** Máy chủ vẫn nhận để các trạm cũ chạy tiếp trong lúc chuyển sang 4.0.
 
 ## 1. Dữ liệu đi đường nào
 

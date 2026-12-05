@@ -6,6 +6,7 @@ Repo ứng dụng Expo, backend và các mẫu firmware ESP32. README này đố
 
 | Việc cần làm | Tài liệu |
 |---|---|
+| **Xem V2 đổi gì so với V1** (2 ESP32, máy chủ dự báo) | [GHI_CHU_V2.md](GHI_CHU_V2.md) |
 | Chạy app, build APK, sửa giao diện | [app/README.md](app/README.md) |
 | Chạy máy chủ, xem API, DB và trang admin | [backend/README.md](backend/README.md) |
 | Xem gói tin IoT (bản 4.0: mục 0) | [backend/IOT_DATA_FORMAT.md](backend/IOT_DATA_FORMAT.md) |
@@ -37,6 +38,7 @@ SmartFlood/
 ├── firmware/                    # Nhiều mẫu độc lập; không nạp tất cả cùng lúc
 │   ├── ham_gui_v4/              # Bản 4.0: hàm gửi mực nước / lượng mưa cho trạm 2 ESP32
 │   └── README.md                # Giải thích từng mẫu và khác biệt gói tin 3.0/3.1/4.0
+├── GHI_CHU_V2.md                # Ghi chú V2: việc đã làm, thay đổi, chức năng mới
 ├── LICH_SU_PROMPT.md             # Lịch sử trao đổi gốc với AI
 ├── LICH_SU_PROMPT_VIET_LAI.md    # Lịch sử đã biên tập, không phải nguyên văn
 ├── .gitignore                   # Các file không đưa lên Git

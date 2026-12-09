@@ -3,8 +3,9 @@ import type { TideSeries } from './TideSeries.js';
 /**
  * ĐỌC BẢNG TRIỀU từ JSON của API Seamark (cùng cách code ESP32 bản 3.1 đã chạy thử):
  *   { "forecast_series": { "start": <thời điểm>, "step_min": 10, "values": [1.21, 1.25, ...] } }
- * `start` có thể là số Unix (giây hoặc mili-giây) hoặc chuỗi ISO. Chuỗi KHÔNG ghi múi giờ được hiểu là giờ UTC
- * (giống code ESP32 đã thử với API này — nếu Seamark đổi sang giờ VN thì phải sửa ở đây).
+ * Đối chiếu API thật ngày 09/12/2026: "start": "2026-12-09T00:00+07:00" (có múi giờ), "step_min": 10, 4465 giá trị (m,
+ * so với số 0 hải đồ). Nội suy lúc 16:32 ra 3,844 m, khớp "now.forecast.height" = 3,84 m của chính API.
+ * `start` cũng nhận số Unix (giây hoặc mili-giây); chuỗi KHÔNG ghi múi giờ thì hiểu là UTC (dự phòng).
  * Sai khuôn thì ném lỗi kèm lý do.
  */
 export function parseTideSeries(body: unknown, fetchedAt: Date): TideSeries {

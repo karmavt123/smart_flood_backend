@@ -141,10 +141,19 @@ Tổng: 45 file, +1212 / −101 dòng (commit `4090af8`).
   - Sửa V trên admin lưu được; admin hiện trạng thái 2 ESP32 và nguồn triều.
   - Lịch học lại hằng tuần tính đúng ngày (từ thứ Năm 10:25 → Chủ nhật 00:30).
 
+**Rà soát lại ngày 09/12/2026 (trước khi merge):**
+- **API Seamark thật** (mở bằng trình duyệt): `start` = `"2026-12-09T00:00+07:00"`, `step_min` = 10, 4465 giá trị, không có giá trị trống. Code đọc đúng múi giờ; nội suy lúc 16:32 ra **3,844 m**, khớp số "hiện tại" của chính API (3,84 m).
+- **Sửa 1 lỗi tiềm ẩn:** 2 ESP32 gửi cùng lúc thì 2 gói của cùng trạm có thể được xử lý song song, gói tới sau ghi đè dòng `readings` bằng bản gom cũ (thiếu gói kia). Giờ máy chủ xử lý lần lượt từng gói của **cùng 1 trạm** (`handleSensorMessage.ts`). Thử 10 cặp gói gửi dồn dập: đủ cả 10.
+- **Nâng cấp DB cũ:** tạo DB bằng migration 001–004 + dữ liệu V1, rồi bật bản V2 → chạy `005` một lần, dữ liệu cũ giữ nguyên, nhận được gói V2.
+- **Gói V1 (3.1) vẫn nhận** như cũ, vẫn có dự báo do trạm gửi.
+- Gói giống hệt code `firmware/v2/` (có `location`, `rain_incomplete`, gửi bù trễ 3 mốc): lưu đủ, đúng ô 5 phút.
+- `TIDE_API_URL` để trống: vẫn lưu độ ngập + mưa, chỉ thiếu triều.
+- **Firmware `firmware/v2/`:** kiểm tra cú pháp C++ cả 2 chế độ (Wokwi / mạch thật); chạy thử hàm tính mưa trên máy tính: thêm 100 g nước → **5,813 mm** (đúng $100 / 172{,}03 \times 10$), quá 3 kg thì mở van, cửa sổ đang xả bị bỏ không tính mưa. Thêm `setSocketTimeout(3)` (tránh treo vòng đo khi mạng chập chờn) và báo "CHUA CO GIO NTP" trên Serial.
+
 **Chưa kiểm tra (cần làm trước khi dùng thật):**
-1. **API Seamark thật**: máy viết code không truy cập được trang này. Cách đọc giờ của API (chuỗi không ghi múi giờ = UTC) lấy theo code ESP32 V1 đã chạy thử, **chưa đối chiếu** tài liệu Seamark. Lần chạy đầu mở `/api/v1/health` xem mục `tide`.
-2. **Hai ESP32 thật** gửi gói tin V2.
-3. **Deploy lên máy chủ** (`flood.agentwf.xyz`). Máy chủ phải ra được `tides.seamark.com.vn`.
+1. **Hai ESP32 thật** gửi gói tin V2; **biên dịch firmware bằng Arduino IDE / Wokwi** (mới kiểm tra cú pháp).
+2. **Deploy lên máy chủ** (`flood.agentwf.xyz`). Máy chủ phải ra được `tides.seamark.com.vn`; sau deploy mở `/api/v1/health` xem mục `tide` không lỗi.
+3. **PostgreSQL thật** (máy chủ): mới chạy trên PGlite (cùng lõi PostgreSQL); lần deploy đầu xem log có dòng `[db] Đã chạy 005_two_sensor_stations.sql`.
 
 ---
 

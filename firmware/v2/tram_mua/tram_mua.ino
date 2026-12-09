@@ -232,6 +232,7 @@ void inTrangThai() {
   Serial.printf("[SENSOR] %s: ", MA_TRAM);
   if (massValid) Serial.printf("binh %.3f kg", massKg);
   else Serial.print("loadcell LOI");
+  if (time(nullptr) < 1704067200) Serial.print(" | CHUA CO GIO NTP (chua gui)");
   Serial.printf(" | van %s | mua cong don %.3f mm | WiFi %s | MQTT %s | cho gui %d\n",
                 mosfetOn ? "MO" : "dong", muaCongDonMm,
                 WiFi.status() == WL_CONNECTED ? "OK" : "--", mqtt.connected() ? "OK" : "--", soMau);
@@ -248,6 +249,7 @@ void setup() {
   clientId = String("station-") + MA_TRAM + "-rain";    // khác client id của ESP32 mực nước
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(512);
+  mqtt.setSocketTimeout(3);   // mặc định 15 s: mạng chập chờn sẽ treo cả vòng đo
   lastWindowMs = millis();
   Serial.printf("SMARTFLOOD V2 - ESP32 LUONG MUA | tram %s | %lus/lan | binh %.1f cm2 (1 mm = %.2f g)\n",
                 MA_TRAM, (unsigned long)CHU_KY_GUI_GIAY, RAIN_AREA_CM2, RAIN_AREA_CM2 / 10.0f);

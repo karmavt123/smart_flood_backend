@@ -24,7 +24,31 @@ import type { ParsedSensorMessage } from './ParsedSensorMessage.js';
  *      Chưa có mực nước (gói mưa tới trước) → chờ, gói mực nước tới sẽ ghép.
  *   4. Gói trực tiếp → cập nhật "lần cuối nhận" của trạm và của ESP32 đó, đẩy realtime cho app.
  */
-export async function handleSensorMessage(
+export function handleSensorMessage(
+  message: ParsedSensorMessage,
+  channel: 'mqtt' | 'admin-test' | 'import',
+  receivedAt: Date,
+): Promise<IngestResult> {
+  // 2 ESP32 của 1 trạm thường gửi CÙNG LÚC (cùng mốc 5 phút). Xử lý song song thì gói tới sau có thể
+  // ghi đè dòng readings bằng bản gom cũ (thiếu gói kia) → xử lý lần lượt từng gói của CÙNG 1 trạm.
+  return runOneAtATime(message.nodeId, () => processSensorMessage(message, channel, receivedAt));
+}
+
+/** Hàng đợi theo trạm: việc mới của 1 trạm chỉ bắt đầu khi việc trước của trạm đó xong (thành công hay lỗi). */
+const stationQueues = new Map<string, Promise<unknown>>();
+
+function runOneAtATime<T>(nodeId: string, task: () => Promise<T>): Promise<T> {
+  const previous = stationQueues.get(nodeId) ?? Promise.resolve();
+  const current = previous.then(task, task);
+  const settled = current.catch(() => undefined);
+  stationQueues.set(nodeId, settled);
+  void settled.then(() => {
+    if (stationQueues.get(nodeId) === settled) stationQueues.delete(nodeId); // dọn khi không còn việc chờ
+  });
+  return current;
+}
+
+async function processSensorMessage(
   message: ParsedSensorMessage,
   channel: 'mqtt' | 'admin-test' | 'import',
   receivedAt: Date,

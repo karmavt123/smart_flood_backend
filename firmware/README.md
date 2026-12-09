@@ -6,6 +6,10 @@ Các thư mục ở đây là **những chương trình hoặc phần tích hợ
 
 ```text
 firmware/
+├── v2/                               # V2 (gói tin 4.0): code 2 ESP32 tách từ SMARTFLOOD.ino của nhóm IoT
+│   ├── tram_nuoc/                    # ESP32 số 1: siêu âm → water_level_mm (+ diagram.json Wokwi)
+│   ├── tram_mua/                     # ESP32 số 2: loadcell + van xả → rain_mm (+ diagram.json Wokwi)
+│   └── HUONG_DAN.md                  # Chạy Wokwi, nạp mạch thật, kiểm tra dữ liệu lên máy chủ
 ├── ham_gui_v4/
 │   └── gui_so_do_v4.h                 # Bản 4.0: guiMucNuoc() / guiLuongMua() cho trạm 2 ESP32, denLucGui5Phut()
 ├── ham_gui/
@@ -33,7 +37,9 @@ firmware/
 
 Từ bản 4.0 mỗi trạm có **2 ESP32 độc lập**, cùng mã trạm: ESP32 số 1 chỉ gửi **mực nước**, ESP32 số 2 chỉ gửi **lượng mưa**. **Không** gọi API thủy triều, **không** tính V, **không** dự báo, **không** nghe topic `.../model` nữa: máy chủ tự lo. Đặc tả: [IOT_DATA_FORMAT.md mục 0](../backend/IOT_DATA_FORMAT.md).
 
-Dùng hàm gửi có sẵn trong [`ham_gui_v4/gui_so_do_v4.h`](ham_gui_v4/gui_so_do_v4.h):
+**Code đầy đủ cho 2 ESP32 (tách từ `SMARTFLOOD.ino` của nhóm IoT, có sơ đồ Wokwi):** [`v2/`](v2/HUONG_DAN.md) — `v2/tram_nuoc/` (ESP32 số 1) và `v2/tram_mua/` (ESP32 số 2). Đọc [`v2/HUONG_DAN.md`](v2/HUONG_DAN.md).
+
+Hoặc tự ghép vào code sẵn có bằng hàm gửi trong [`ham_gui_v4/gui_so_do_v4.h`](ham_gui_v4/gui_so_do_v4.h):
 
 ```cpp
 #include "gui_so_do_v4.h"

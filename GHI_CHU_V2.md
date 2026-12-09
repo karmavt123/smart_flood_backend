@@ -81,6 +81,7 @@
 ### 2.8. Công cụ cho nhóm IoT và để thử
 
 - **`firmware/ham_gui_v4/gui_so_do_v4.h`**: hàm `guiMucNuoc()` (ESP32 số 1), `guiLuongMua()` (ESP32 số 2), `denLucGui5Phut()` để 2 ESP32 gửi cùng mốc 5 phút. Hướng dẫn dùng `configTzTime("ICT-7", …)` để sửa lỗi **giờ lệch 7 tiếng** gặp ngày 30/11.
+- **`firmware/v2/`** (thêm 09/12): code đầy đủ cho **2 ESP32**, tách từ `SMARTFLOOD.ino` của nhóm IoT — `tram_nuoc/` (siêu âm) và `tram_mua/` (loadcell + van xả), mỗi cái có sơ đồ Wokwi để chạy giả lập, mật khẩu tách ra `secrets.h`, giữ tối đa 24 lần đo khi mất mạng rồi gửi bù. Hướng dẫn: `firmware/v2/HUONG_DAN.md`.
 - **`npm run fake-node -- --v4`**: giả lập trạm V2 (mỗi trạm thử giả làm 2 ESP32), không cần phần cứng.
 
 ---

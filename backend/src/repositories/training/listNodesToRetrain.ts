@@ -1,6 +1,6 @@
 import { db } from '../../db/sharedDatabase.js';
 
-/** Các node ĐANG HIỆN trên app và có số đo kể từ `since` — lượt tự học mỗi ngày chỉ học các node này. */
+/** Các node ĐANG HIỆN trên app và có số đo kể từ `since` — lượt tự học theo lịch chỉ học các node này. */
 export async function listNodesToRetrain(since: Date): Promise<string[]> {
   const rows = await db().query<{ id: string }>(
     `SELECT n.id FROM nodes n

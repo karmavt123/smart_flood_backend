@@ -20,7 +20,7 @@ const VARIABLE_TEXT = {
 };
 const SOURCE_TEXT = { server: 'Máy chủ học', node: 'Trạm gửi lên' };
 const RUN_STATUS_TEXT = { published: '✓ Có công thức mới', skipped: 'Giữ công thức cũ', failed: '✗ Lỗi' };
-const TRIGGER_TEXT = { auto: 'Tự động mỗi ngày', manual: 'Bấm "Học lại ngay"' };
+const TRIGGER_TEXT = { auto: 'Tự động theo lịch', manual: 'Bấm "Học lại ngay"' };
 
 let adminKey = readKey();
 let nodes = [];
@@ -118,6 +118,11 @@ async function loadNodes() {
     el('span', { className: 'pill' }, `Đã nhận ${data.mqtt.messagesReceived} tin từ lúc bật`),
     el('span', { className: 'pill' }, `Tin cuối: ${timeAgo(data.mqtt.lastMessageAt)}`),
     el('span', { className: 'pill' }, `${nodes.length} node`),
+    // Bản 4.0: máy chủ tự lấy thủy triều cho trạm 2 ESP32.
+    data.tide && data.tide.enabled
+      ? el('span', { className: `pill ${data.tide.fetchedAt && !data.tide.lastError ? 'ok' : 'bad'}` },
+          data.tide.lastError ? `Triều: lỗi (${data.tide.lastError})` : data.tide.fetchedAt ? `Triều: tải ${timeAgo(data.tide.fetchedAt)}` : 'Triều: đang tải')
+      : null,
   );
   document.getElementById('nodes-updated').textContent = `Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN', { hour12: false })} · tự cập nhật mỗi 10 giây`;
   renderNodesTable();
@@ -135,7 +140,7 @@ function renderNodesTable() {
       el('td', {}, n.nodeId, isTest ? el('span', { className: 'tag' }, 'THỬ') : null, n.isActive ? null : el('span', { className: 'tag' }, 'ẨN')),
       el('td', {}, n.name),
       el('td', {}, n.latitude === null ? el('span', { className: 'error' }, '⚠ chưa có') : `${n.latitude.toFixed(5)}, ${n.longitude.toFixed(5)}`),
-      el('td', { className: `conn ${n.connectionState}` }, CONN_TEXT[n.connectionState]),
+      el('td', { className: `conn ${n.connectionState}` }, CONN_TEXT[n.connectionState], sensorsText(n)),
       el('td', {}, timeAgo(n.lastSeenAt)),
       el('td', {}, r ? num(r.floodDepthCm, ' cm') : '—'),
       el('td', {}, r ? drainText(r) : '—'),
@@ -152,6 +157,13 @@ function renderNodesTable() {
   document.getElementById('nodes-table').replaceChildren(el('thead', {}, head), el('tbody', {}, rows));
 }
 
+/** Bản 4.0: trạng thái riêng 2 ESP32 của trạm (mực nước, mưa). Trạm kiểu cũ → không hiện gì. */
+function sensorsText(n) {
+  if (!n.sensors) return null;
+  const part = (label, s) => el('div', { className: `conn ${s.connectionState}` }, `${label}: ${CONN_TEXT[s.connectionState]}`);
+  return el('div', { className: 'muted' }, part('ESP32 nước', n.sensors.water), part('ESP32 mưa', n.sensors.rain));
+}
+
 // ---------- chi tiết 1 node ----------
 function field(label, input) {
   return [el('label', {}, label), input];
@@ -165,10 +177,12 @@ async function openDetail(nodeId) {
   const box = document.getElementById('node-detail');
   box.replaceChildren(el('div', { className: 'card' }, el('p', { className: 'muted' }, 'Đang tải...')));
 
-  const [readings, models, training] = await Promise.all([
+  const [readings, models, training, samples] = await Promise.all([
     fetch(`/api/v1/stations/${encodeURIComponent(nodeId)}/readings?hours=2160&limit=50`).then((r) => r.json()),
     fetch(`/api/v1/stations/${encodeURIComponent(nodeId)}/models`).then((r) => r.json()),
     api(`${API}/nodes/${encodeURIComponent(nodeId)}/training-runs?limit=10`),
+    // Gói tin nguyên gốc của từng ESP32 (bản 4.0). Lỗi thì coi như chưa có, không chặn cả trang.
+    api(`${API}/nodes/${encodeURIComponent(nodeId)}/samples?limit=100`).catch(() => ({ samples: [] })),
   ]);
 
   const inputs = {
@@ -181,6 +195,7 @@ async function openDetail(nodeId) {
     criticalCm: el('input', { type: 'number', value: node.thresholds.criticalCm }),
     expectedIntervalSec: el('input', { type: 'number', value: node.expectedIntervalSec }),
     isActive: el('select', {}, el('option', { value: 'true', selected: node.isActive }, 'Hiện trên app'), el('option', { value: 'false', selected: !node.isActive }, 'Ẩn khỏi app')),
+    drainMm5min: el('input', { type: 'number', step: 'any', min: '0', value: node.drainMm5min ?? '', placeholder: 'để trống = mặc định máy chủ' }),
   };
   const message = el('p', { className: 'muted' });
   const form = el(
@@ -200,6 +215,7 @@ async function openDetail(nodeId) {
           criticalCm: Number(inputs.criticalCm.value),
           expectedIntervalSec: Number(inputs.expectedIntervalSec.value),
           isActive: inputs.isActive.value === 'true',
+          drainMm5min: toNumberOrNull(inputs.drainMm5min.value),
         };
         try {
           await api(`${API}/nodes/${encodeURIComponent(nodeId)}`, { method: 'PATCH', body: JSON.stringify(body) });
@@ -221,6 +237,7 @@ async function openDetail(nodeId) {
     field('Ngưỡng Rất nguy hiểm (cm)', inputs.criticalCm),
     field('Chu kỳ gửi (giây)', inputs.expectedIntervalSec),
     field('Hiển thị', inputs.isActive),
+    field('V – thoát nước (mm/5 phút, trạm 2 ESP32)', inputs.drainMm5min),
     el('div', { className: 'full row' }, el('button', { type: 'submit' }, 'Lưu thay đổi'), el('button', { type: 'button', className: 'ghost', onClick: () => closeDetail() }, 'Đóng')),
     el('div', { className: 'full' }, message),
   );
@@ -282,7 +299,7 @@ async function openDetail(nodeId) {
     el('div', { className: 'card' },
       el('div', { className: 'card-head' }, el('h2', { id: 'detail-title' }, `${node.nodeId} · ${node.name}`), el('span', { className: 'muted', id: 'detail-sub' })),
       form,
-      el('h3', {}, 'Công thức dự đoán (máy chủ học lại mỗi ngày, gửi hệ số mới về trạm)'),
+      el('h3', {}, 'Công thức dự đoán (máy chủ tự học lại theo lịch, mặc định mỗi tuần)'),
       el('p', { className: 'muted' }, 'Ĥ(t+5 phút) = a0 + a1·H + a2·V + a3·R + a4·S. Máy chủ chỉ học lúc đường đang ngập, và chỉ nhận công thức mới khi sai số nhỏ hơn công thức đang dùng.'),
       el('div', { className: 'row' }, retrainButton),
       retrainResult,
@@ -293,14 +310,43 @@ async function openDetail(nodeId) {
       training.runs.length
         ? el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Lúc', 'Cách chạy', 'Kết quả', 'Mẫu ngập / tổng cặp', 'Sai số mới', 'Sai số để so', 'Giải thích'].map((t) => el('th', {}, t)))), el('tbody', {}, runRows)))
         : el('p', { className: 'muted' }, 'Chưa học lần nào.'),
-      el('h3', {}, '50 lần đo gần nhất'),
+      el('h3', {}, '50 lần đo gần nhất' + (samples.samples.length ? ' (đã ghép 2 ESP32, mỗi dòng = 5 phút)' : '')),
       readings.readings.length
         ? el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, readingColumns.map(([title]) => el('th', {}, title)))), el('tbody', {}, readingRows)))
         : el('p', { className: 'muted' }, 'Chưa có lần đo nào.'),
+      // Bản 4.0: chỉ hiện khi trạm đã có gói tin của ESP32 nước / ESP32 mưa.
+      samples.samples.length ? el('h3', {}, `Gói tin gốc của từng ESP32 (${samples.samples.length} gói gần nhất)`) : null,
+      samples.samples.length
+        ? el('p', { className: 'muted' }, 'Mỗi dòng là 1 gói đúng như ESP32 gửi lên, trước khi ghép. "Nhận sau" lớn = gói gửi bù (mất mạng rồi gửi lại).')
+        : null,
+      samples.samples.length
+        ? el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, SAMPLE_COLUMNS.map(([title]) => el('th', {}, title)))), el('tbody', {}, samples.samples.map((s) => el('tr', {}, SAMPLE_COLUMNS.map(([, render, wrap]) => el('td', wrap ? { className: 'wrap' } : {}, render(s))))))))
+        : null,
     ),
   );
   renderDetailHeaderOnly();
 }
+
+/** Độ trễ giữa lúc đo và lúc máy chủ nhận, vd "3 giây", "12 phút". */
+function delayText(measuredIso, receivedIso) {
+  if (!measuredIso || !receivedIso) return '—';
+  const sec = Math.round((new Date(receivedIso) - new Date(measuredIso)) / 1000);
+  if (sec < 0) return `${sec} giây (giờ ESP32 chạy nhanh?)`;
+  if (sec < 120) return `${sec} giây`;
+  if (sec < 7200) return `${Math.round(sec / 60)} phút`;
+  return `${Math.round(sec / 3600)} giờ`;
+}
+const SENSOR_TEXT = { water: 'ESP32 nước', rain: 'ESP32 mưa' };
+/** Các cột bảng gói tin gốc: [tiêu đề, cách hiển thị, có xuống dòng không]. */
+const SAMPLE_COLUMNS = [
+  ['Đo lúc', (s) => [clock(s.measuredAt), s.timeSource === 'server' ? el('span', { className: 'tag' }, 'giờ máy chủ') : null]],
+  ['ESP32', (s) => SENSOR_TEXT[s.sensor] || s.sensor],
+  ['Giá trị', (s) => (s.sensor === 'water' ? `mực nước ${num(s.waterLevelMm, ' mm')}` : `mưa ${num(s.rainMm, ' mm')}`)],
+  ['Ghép vào ô', (s) => (s.slotStart ? new Date(s.slotStart).toLocaleTimeString('vi-VN', { hour12: false, hour: '2-digit', minute: '2-digit' }) : '—')],
+  ['Nhận sau', (s) => delayText(s.measuredAt, s.receivedAt)],
+  ['Nguồn', (s) => s.source],
+  ['Trường thêm', (s) => (Object.keys(s.extra || {}).length ? JSON.stringify(s.extra) : ''), true],
+];
 
 /** Các cột bảng lần đo: [tiêu đề, cách hiển thị, lấy giá trị để biết cột có dữ liệu không (null = luôn hiện)]. */
 const renderExtra = (r) => (Object.keys(r.extra || {}).length ? JSON.stringify(r.extra) : '');

@@ -64,7 +64,11 @@ export default function StationDetailScreen() {
       <SensorMetricsCard reading={station.latest} />
       <SensorHistoryCard nodeId={station.nodeId} thresholdCm={station.thresholdCm} />
       <NodePredictionCard station={station} />
-      <StationModelCard nodeId={station.nodeId} currentVersion={station.model?.version ?? null} />
+      <StationModelCard
+        nodeId={station.nodeId}
+        currentVersion={station.model?.version ?? null}
+        serverForecast={station.latest?.forecastBy === 'server'}
+      />
       <StationLocationCard station={station} onOpenMap={() => openStationOnMap(station.nodeId)} />
     </ScrollView>
   );

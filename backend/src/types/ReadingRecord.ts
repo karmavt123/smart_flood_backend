@@ -10,7 +10,7 @@ export interface ReadingRecord {
   rain_mm: number | null;
   rain_rate_mm_h: number | null;
   rain_mm_1h: number | null;
-  tide_cm: number;
+  tide_cm: number | null;
   temperature_c: number | null;
   humidity_pct: number | null;
   light_lux: number | null;

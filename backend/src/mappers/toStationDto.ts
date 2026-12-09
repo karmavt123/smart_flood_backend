@@ -8,6 +8,14 @@ import type { StationDto } from '../types/StationDto.js';
 import { toModelDto } from './toModelDto.js';
 import { toReadingDto } from './toReadingDto.js';
 
+/** Trạng thái kết nối của 1 ESP32 (bản 4.0) theo lần cuối nó gửi. */
+function sensorState(lastSeenAt: string | null, intervalSec: number, now: Date) {
+  return {
+    lastSeenAt,
+    connectionState: getConnectionState(lastSeenAt ? new Date(lastSeenAt) : null, intervalSec, now),
+  };
+}
+
 /** Thời điểm muộn hơn trong 2 thời điểm (bỏ qua null). */
 function later(a: string | null, b: string | null): Date | null {
   const times = [a, b].filter((t): t is string => t !== null).map((t) => new Date(t).getTime());
@@ -43,5 +51,13 @@ export function toStationDto(row: StationRow, now: Date): StationDto {
     predictedLevel: getFloodLevel(latest?.predicted_depth_cm ?? null, node),
     latest: latest ? toReadingDto(latest) : null,
     model: model ? toModelDto(model) : null,
+    drainMm5min: node.drain_mm_5min ?? null,
+    sensors:
+      node.last_water_at || node.last_rain_at
+        ? {
+            water: sensorState(toIsoString(node.last_water_at ?? null), node.expected_interval_sec, now),
+            rain: sensorState(toIsoString(node.last_rain_at ?? null), node.expected_interval_sec, now),
+          }
+        : null,
   };
 }

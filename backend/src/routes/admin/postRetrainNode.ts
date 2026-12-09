@@ -10,7 +10,7 @@ import { trainNodeModel } from '../../training/trainNodeModel.js';
 
 /**
  * POST /api/v1/admin/nodes/:nodeId/retrain — nút "Học lại ngay" ở trang admin:
- * máy chủ học lại công thức cho trạm NGAY LÚC BẤM (bình thường tự học mỗi ngày 1 lần).
+ * máy chủ học lại công thức cho trạm NGAY LÚC BẤM (bình thường tự học theo lịch, mặc định mỗi tuần 1 lần).
  */
 export const postRetrainNode: RequestHandler = async (request, response) => {
   const nodeId = String(request.params.nodeId);

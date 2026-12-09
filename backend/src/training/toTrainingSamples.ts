@@ -29,7 +29,8 @@ export function toTrainingSamples(rows: TrainingPairRow[]): SampleSelection {
     const target = Number(row.target_mm);
     const v = row.v_drain === null ? NaN : Number(row.v_drain);
     const r = row.rain_mm === null ? NaN : Number(row.rain_mm);
-    const s = Number(row.s_m);
+    // Bản 4.0: mốc nào API triều lỗi thì tide_cm = NULL → bỏ cặp (Number(null) = 0 sẽ thành triều 0 m, sai).
+    const s = row.s_m === null ? NaN : Number(row.s_m);
     if (![h, v, r, s, target].every(Number.isFinite)) {
       incompletePairs += 1;
       continue;

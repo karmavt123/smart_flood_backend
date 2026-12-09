@@ -1,14 +1,15 @@
 # SmartFlood
 
-Repo ứng dụng Expo, backend và các mẫu firmware ESP32. README này đối chiếu cấu trúc mã nguồn ngày 30/10/2026; trạng thái code trên máy không xác nhận phiên bản đang chạy trên server hoặc điện thoại.
+Repo ứng dụng Expo, backend và các mẫu firmware ESP32. README này đối chiếu cấu trúc mã nguồn ngày 03/12/2026 (nhánh `feature/server-forecast-two-nodes`, bản 4.0); trạng thái code trên máy không xác nhận phiên bản đang chạy trên server hoặc điện thoại.
 
 ## Bắt đầu từ đâu
 
 | Việc cần làm | Tài liệu |
 |---|---|
+| **Xem V2 đổi gì so với V1** (2 ESP32, máy chủ dự báo) | [GHI_CHU_V2.md](GHI_CHU_V2.md) |
 | Chạy app, build APK, sửa giao diện | [app/README.md](app/README.md) |
 | Chạy máy chủ, xem API, DB và trang admin | [backend/README.md](backend/README.md) |
-| Xem gói tin IoT và hệ số gửi về trạm | [backend/IOT_DATA_FORMAT.md](backend/IOT_DATA_FORMAT.md) |
+| Xem gói tin IoT (bản 4.0: mục 0) | [backend/IOT_DATA_FORMAT.md](backend/IOT_DATA_FORMAT.md) |
 | Chọn đúng mẫu ESP32 hoặc hàm gửi dữ liệu | [firmware/README.md](firmware/README.md) |
 
 ## Cây thư mục
@@ -27,14 +28,17 @@ SmartFlood/
 │   └── README.md                # Cây chi tiết từng file và hướng dẫn app
 ├── backend/                     # Express, PostgreSQL/PGlite, MQTT, Socket.IO và học hệ số
 │   ├── src/server.ts            # Điểm khởi động máy chủ
-│   ├── src/ingest/              # Kiểm tra và chuẩn hóa gói tin IoT
+│   ├── src/ingest/              # Kiểm tra và chuẩn hóa gói tin IoT (bản 4.0: ghép 2 ESP32 theo ô 5 phút)
+│   ├── src/forecast/            # Bản 4.0: tự lấy thủy triều, máy chủ tự dự báo
 │   ├── src/training/            # Chọn mẫu, học và đánh giá hệ số
 │   ├── public/admin/            # Trang quản trị HTML/CSS/JavaScript
 │   ├── sql/                     # Các migration tạo và nâng cấp DB
 │   ├── IOT_DATA_FORMAT.md       # Hợp đồng dữ liệu với phía IoT
 │   └── README.md                # Cây chi tiết từng file và hướng dẫn máy chủ
 ├── firmware/                    # Nhiều mẫu độc lập; không nạp tất cả cùng lúc
-│   └── README.md                # Giải thích từng mẫu và khác biệt gói tin 3.0/3.1
+│   ├── ham_gui_v4/              # Bản 4.0: hàm gửi mực nước / lượng mưa cho trạm 2 ESP32
+│   └── README.md                # Giải thích từng mẫu và khác biệt gói tin 3.0/3.1/4.0
+├── GHI_CHU_V2.md                # Ghi chú V2: việc đã làm, thay đổi, chức năng mới
 ├── LICH_SU_PROMPT.md             # Lịch sử trao đổi gốc với AI
 ├── LICH_SU_PROMPT_VIET_LAI.md    # Lịch sử đã biên tập, không phải nguyên văn
 ├── .gitignore                   # Các file không đưa lên Git
@@ -52,6 +56,18 @@ Trình duyệt trên laptop dùng `http://localhost:3000` khi backend chạy cù
 
 ## Luồng dữ liệu
 
+**Bản 4.0 (trạm 2 ESP32):**
+
+```text
+ESP32 mực nước ─┐
+                ├─ Wi-Fi/MQTT → backend ghép ô 5 phút ─┬→ DB → API/Socket.IO → app
+ESP32 mưa ──────┘                                      │
+API thủy triều Seamark ──────────────────────────────▶ ├─ máy chủ dự báo 5 phút tới
+                                                       └─ mỗi tuần: học lại công thức
+```
+
+**Bản 3.1 (trạm 1 ESP32, vẫn nhận):**
+
 ```text
 ESP32 → Wi-Fi/MQTT → backend kiểm tra JSON → DB → API/Socket.IO → app
                          ↓
@@ -59,7 +75,7 @@ ESP32 → Wi-Fi/MQTT → backend kiểm tra JSON → DB → API/Socket.IO → ap
 E-Ra → cầu nối tùy chọn ─┘
 ```
 
-Backend 3.1 dùng H độ ngập, V thoát nước mm/5 phút, R mưa trong 5 phút và S thủy triều. App hiển thị dự báo trạm gửi; không tự thay số đo thiếu bằng dự báo. Một số firmware mẫu vẫn dùng V tốc độ dâng cũ: đọc README firmware trước khi thử.
+Công thức dùng H độ ngập, V thoát nước mm/5 phút, R mưa trong 5 phút và S thủy triều. Bản 4.0: máy chủ dự báo (chỉ máy chủ có đủ cả 3 nguồn số liệu); bản 3.1: trạm tự dự báo. App chỉ hiển thị, không tự thay số đo thiếu bằng dự báo. Một số firmware mẫu vẫn dùng V tốc độ dâng cũ: đọc README firmware trước khi thử.
 
 ## Quan hệ với OneDrive
 

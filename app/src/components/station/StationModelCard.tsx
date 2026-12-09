@@ -16,10 +16,19 @@ import { SectionTitle } from '../common/SectionTitle';
 /**
  * THẺ "CÔNG THỨC DỰ ĐOÁN RIÊNG CỦA TRẠM" (thông tin kỹ thuật — cho giám khảo xem):
  *  - Công thức mới nhất, ý nghĩa từng biến, sai số, trạm đã nhận chưa.
- *  - Lịch sử các phiên bản: máy chủ học lại mỗi ngày từ dữ liệu lúc đường ngập của chính trạm,
+ *  - Lịch sử các phiên bản: máy chủ học lại mỗi tuần từ dữ liệu lúc đường ngập của chính trạm,
  *    nên mỗi trạm dần có công thức riêng. Mỗi phiên bản so với phiên bản ngay trước nó.
  */
-export function StationModelCard({ nodeId, currentVersion }: { nodeId: string; currentVersion: number | null }) {
+export function StationModelCard({
+  nodeId,
+  currentVersion,
+  serverForecast = false,
+}: {
+  nodeId: string;
+  currentVersion: number | null;
+  /** true = trạm 2 ESP32 (gói tin 4.0): máy chủ tự dùng công thức để dự báo, không gửi xuống trạm. */
+  serverForecast?: boolean;
+}) {
   const models = useAutoRefresh(() => getStationModels(nodeId), [nodeId, currentVersion]);
   const list = models.data ?? [];
   const current = list[list.length - 1];
@@ -35,14 +44,14 @@ export function StationModelCard({ nodeId, currentVersion }: { nodeId: string; c
           <Text style={styles.emptyTitle}>Trạm chưa có công thức dự đoán</Text>
           <Text style={styles.muted}>
             Máy chủ chỉ học công thức khi đã có đủ dữ liệu lúc đường đang ngập (khoảng 2,5 giờ ngập). Học xong, công thức
-            được gửi xuống trạm và hiện ở đây.
+            {serverForecast ? ' được máy chủ dùng để dự báo cho trạm' : ' được gửi xuống trạm'} và hiện ở đây.
           </Text>
         </>
       ) : null}
       {current ? (
         <Text style={styles.muted}>
-          Mỗi ngày máy chủ học lại công thức từ dữ liệu lúc đường ngập của chính trạm này, chỉ giữ công thức mới khi nó đoán
-          chính xác hơn, rồi gửi hệ số mới xuống trạm. Vì vậy mỗi trạm dần có công thức riêng, hợp với địa hình nơi đặt trạm.
+          Mỗi tuần máy chủ học lại công thức từ dữ liệu lúc đường ngập của chính trạm này, chỉ giữ công thức mới khi nó đoán
+          chính xác hơn, rồi {serverForecast ? 'dùng ngay để dự báo cho trạm' : 'gửi hệ số mới xuống trạm'}. Vì vậy mỗi trạm dần có công thức riêng, hợp với địa hình nơi đặt trạm.
         </Text>
       ) : null}
 
@@ -51,7 +60,11 @@ export function StationModelCard({ nodeId, currentVersion }: { nodeId: string; c
           <Text style={styles.label}>
             Mới nhất: v{current.version} ({current.source === 'server' ? 'máy chủ học' : 'trạm gửi lên'})
           </Text>
-          <Text style={styles.small}>{describeDelivery(current)}</Text>
+          <Text style={styles.small}>
+            {serverForecast && current.source === 'server'
+              ? 'Máy chủ dùng công thức này để tự dự báo cho trạm (trạm 2 ESP32 không cần nhận hệ số).'
+              : describeDelivery(current)}
+          </Text>
           <View style={styles.formulaBox}>
             <Text style={styles.formula}>{formatModelFormula(current)}</Text>
           </View>

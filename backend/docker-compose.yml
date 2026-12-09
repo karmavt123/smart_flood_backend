@@ -62,10 +62,15 @@ services:
       OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       MODEL_AUTO_RETRAIN: ${MODEL_AUTO_RETRAIN:-true}
+      MODEL_RETRAIN_DAY: ${MODEL_RETRAIN_DAY:-0}
       MODEL_RETRAIN_TIME: ${MODEL_RETRAIN_TIME:-00:30}
       MODEL_TRAINING_DAYS: ${MODEL_TRAINING_DAYS:-30}
       MODEL_MIN_SAMPLES: ${MODEL_MIN_SAMPLES:-30}
       MODEL_PRIOR_WEIGHT: ${MODEL_PRIOR_WEIGHT:-0.2}
+      TIDE_API_URL: ${TIDE_API_URL:-https://tides.seamark.com.vn/api/v1/tide/stations/sai_gon/panel?hours=744}
+      TIDE_REFRESH_MIN: ${TIDE_REFRESH_MIN:-15}
+      TIDE_MAX_AGE_HOURS: ${TIDE_MAX_AGE_HOURS:-24}
+      DEFAULT_DRAIN_MM_5MIN: ${DEFAULT_DRAIN_MM_5MIN:-1.365}
       ERA_GATEWAY_TOKEN: ${ERA_GATEWAY_TOKEN:-}
       ERA_NODE_ID: ${ERA_NODE_ID:-}
       ERA_FIELD_MAP: ${ERA_FIELD_MAP:-}

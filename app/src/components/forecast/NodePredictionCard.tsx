@@ -11,11 +11,19 @@ import { SectionTitle } from '../common/SectionTitle';
 import { FloodLevelBadge } from '../station/FloodLevelBadge';
 
 /**
- * THẺ DỰ ĐOÁN NGẬP (FR-08): độ ngập sau 5 phút TRẠM GỬI LÊN (predicted_water_level_mm, gói tin 3.1 — trạm tự tính,
- * app chỉ hiển thị), so với hiện tại: Đang dâng / Đang rút / Ổn định (±2 mm, giống ô "Sau 5 phút").
+ * THẺ DỰ ĐOÁN NGẬP (FR-08): độ ngập sau 5 phút, so với hiện tại: Đang dâng / Đang rút / Ổn định
+ * (±2 mm, giống ô "Sau 5 phút"). App chỉ hiển thị, không tự tính:
+ *   - Trạm 1 ESP32 (gói tin 3.1): trạm tự tính rồi gửi lên.
+ *   - Trạm 2 ESP32 (gói tin 4.0): máy chủ tính từ mực nước + mưa + thủy triều + V.
  * Dữ liệu đã cũ thì ghi rõ dự đoán không còn đúng.
- * Trạm chưa gửi dự báo → ghi "Chưa có thông tin", không tự bịa số.
+ * Chưa có dự báo → ghi "Chưa có thông tin" kèm lý do (nếu máy chủ cho biết), không tự bịa số.
  */
+const MISSING_TEXT = {
+  no_rain: 'Máy chủ chưa nhận được lượng mưa của mốc này nên chưa dự báo.',
+  no_tide: 'Máy chủ chưa lấy được thủy triều nên chưa dự báo.',
+  no_model: 'Trạm chưa có công thức dự đoán (máy chủ cần thêm dữ liệu lúc đường ngập để học).',
+} as const;
+
 export function NodePredictionCard({ station }: { station: Station }) {
   const reading = station.latest;
   const fresh = isStationDataFresh(station);
@@ -27,7 +35,10 @@ export function NodePredictionCard({ station }: { station: Station }) {
         <SectionTitle>Dự đoán ngập</SectionTitle>
         <Text style={styles.emptyTitle}>Chưa có thông tin</Text>
         <Text style={styles.muted}>
-          Trạm chưa gửi độ ngập dự báo sau 5 phút. App không tự đoán; trong lúc chờ vẫn hiện số đo thực tế.
+          {reading?.forecastBy === 'server'
+            ? (reading.forecastMissing ? MISSING_TEXT[reading.forecastMissing] : 'Máy chủ chưa dự báo cho mốc này.')
+            : 'Trạm chưa gửi độ ngập dự báo sau 5 phút.'}{' '}
+          App không tự đoán; trong lúc chờ vẫn hiện số đo thực tế.
         </Text>
       </Card>
     );
@@ -52,8 +63,13 @@ export function NodePredictionCard({ station }: { station: Station }) {
       </View>
       <Text style={[styles.trend, waterTrend === 'rising' && fresh && { color: appColors.danger }]}>{trend} so với hiện tại</Text>
       <Text style={styles.muted}>
-        Số do trạm tự tính và gửi lên, app chỉ hiển thị.
-        {reading.modelVersion ? ` Trạm báo đang dùng công thức v${reading.modelVersion} (xem mục Công thức bên dưới).` : ''}
+        {reading.forecastBy === 'server'
+          ? `Số do máy chủ tính từ mực nước, mưa, thủy triều và tốc độ thoát nước của trạm${
+              reading.modelVersion ? `, bằng công thức v${reading.modelVersion} (xem mục Công thức bên dưới)` : ''
+            }. App chỉ hiển thị.`
+          : `Số do trạm tự tính và gửi lên, app chỉ hiển thị.${
+              reading.modelVersion ? ` Trạm báo đang dùng công thức v${reading.modelVersion} (xem mục Công thức bên dưới).` : ''
+            }`}
       </Text>
       {!fresh ? <Text style={styles.note}>Dữ liệu của trạm đã cũ nên dự đoán này không còn đúng.</Text> : null}
     </Card>

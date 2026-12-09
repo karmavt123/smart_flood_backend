@@ -12,6 +12,7 @@ export const nodeSettingsSchema = z
     criticalCm: z.number().positive().max(500),
     expectedIntervalSec: z.number().int().min(10).max(86400),
     isActive: z.boolean(),
+    drainMm5min: z.number().min(0).max(1000).nullable(),
   })
   .partial()
   .strict();

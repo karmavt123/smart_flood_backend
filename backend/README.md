@@ -383,6 +383,7 @@ Một trạm (`/stations`) trông như sau:
 | PATCH | `/admin/nodes/:nodeId` | Sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện, V thoát nước `drainMm5min` (bản 4.0; `null` = mặc định) |
 | POST | `/admin/nodes/:nodeId/retrain` | **Học lại ngay** công thức cho 1 trạm; trả về kết quả + phiên bản mới (nếu có) |
 | GET | `/admin/nodes/:nodeId/training-runs?limit=20` | Nhật ký các lần học lại (kể cả lần giữ công thức cũ, kèm lý do) |
+| GET | `/admin/nodes/:nodeId/samples?limit=200&sensor=water` | Bản 4.0: gói tin **nguyên gốc** của từng ESP32 (trước khi ghép 5 phút); `sensor` = `water`/`rain`/bỏ trống = cả hai; `limit` tối đa 1000 |
 | GET | `/admin/ingest-errors?limit=100` | Tin nhắn bị từ chối + lý do |
 | POST | `/admin/messages` body `{message: {...}}` | Gửi thử 1 tin nhắn (không cần MQTT) |
 | POST | `/admin/import` body `{messages: [...]}` | Nhập dữ liệu cũ (tối đa 5000 tin/lần; script `npm run import` tự chia nhỏ) |
@@ -571,6 +572,7 @@ backend/
 │   ├── mappers/  # Nhóm mappers
 │   │   ├── toModelDto.ts  # Đổi 1 dòng bảng node_models sang dạng gửi cho app.
 │   │   ├── toReadingDto.ts  # Đổi 1 dòng bảng readings sang dạng gửi cho app
+│   │   ├── toSensorSampleDto.ts  # Đổi 1 gói tin nguyên gốc sang dạng gửi cho trang admin.
 │   │   ├── toStationDto.ts  # Ghép trạm với lần đo mới nhất, tính kết nối, mức ngập và vùng ảnh hưởng
 │   │   └── toTrainingRunDto.ts  # Đổi 1 dòng nhật ký học sang dạng gửi cho trang admin.
 │   ├── mqtt/  # Nhóm mqtt
@@ -614,6 +616,7 @@ backend/
 │   │   │   └── upsertSlotReading.ts  # Bản 4.0: ghi/ghi đè dòng readings của 1 ô 5 phút đã ghép
 │   │   ├── sensors/  # Bản 4.0: gói tin của từng ESP32
 │   │   │   ├── insertSensorSample.ts  # Lưu nguyên 1 gói tin; trùng ESP32 + thời điểm thì bỏ qua
+│   │   │   ├── listSensorSamples.ts  # Các gói tin nguyên gốc gần nhất của 1 trạm (lọc theo ESP32 nước/mưa)
 │   │   │   ├── summarizeSlot.ts  # Gom 1 ô 5 phút: mực nước mới nhất + tổng mưa
 │   │   │   └── touchSensorLastSeen.ts  # Ghi lần cuối nhận của trạm và của ESP32 vừa gửi
 │   │   └── training/  # Nhóm training
@@ -628,6 +631,7 @@ backend/
 │   │   ├── admin/  # Nhóm admin
 │   │   │   ├── getAdminNodes.ts  # GET /api/v1/admin/nodes — mọi node, kể cả node đã ẩn, kèm tình trạng MQTT (trang admin).
 │   │   │   ├── getIngestErrors.ts  # GET /api/v1/admin/ingest-errors?limit=100 — các tin nhắn bị từ chối gần nhất và lý do.
+│   │   │   ├── getSensorSamples.ts  # GET /api/v1/admin/nodes/:nodeId/samples — gói tin nguyên gốc của từng ESP32 (bản 4.0)
 │   │   │   ├── getTrainingRuns.ts  # API admin trả nhật ký học lại gần nhất của một trạm
 │   │   │   ├── nodeSettingsSchema.ts  # Khuôn thông tin admin được sửa cho 1 node (mọi trường đều không bắt buộc).
 │   │   │   ├── patchAdminNode.ts  # PATCH /api/v1/admin/nodes/:nodeId — sửa tên, vị trí, ngưỡng, chu kỳ gửi, ẩn/hiện node.
@@ -677,6 +681,7 @@ backend/
 │   │   ├── NodeRecord.ts  # 1 dòng của bảng `nodes` đúng như trong cơ sở dữ liệu (tên cột viết kiểu snake_case).
 │   │   ├── ReadingRecord.ts  # Kiểu một dòng bảng readings với tên cột của cơ sở dữ liệu
 │   │   ├── RouteCheckResult.ts  # Kiểu kết quả tuyến, nguy cơ, vùng ngập và tuyến gợi ý
+│   │   ├── SensorSampleRecord.ts  # 1 dòng của bảng `sensor_samples`: 1 gói tin nguyên gốc của 1 ESP32.
 │   │   ├── StationDto.ts  # Kiểu dữ liệu trạm, lần đo và mô hình trả ra API cho app
 │   │   └── TrainingRunRecord.ts  # 1 dòng của bảng `model_training_runs`: 1 lần máy chủ học lại công thức cho 1 node.
 │   └── server.ts  # ĐIỂM KHỞI ĐỘNG: nối DB → bật API → nối MQTT → hẹn giờ học lại

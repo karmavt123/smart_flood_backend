@@ -70,6 +70,7 @@
 - Cột **Kết nối** hiện riêng **ESP32 nước** và **ESP32 mưa** (con nào mất kết nối thấy ngay).
 - Ô **Triều** trên thanh trạng thái: tải lúc nào, có lỗi không.
 - Ô nhập **V** khi sửa trạm.
+- Bảng **Gói tin gốc của từng ESP32** (thêm 09/12) ở trang chi tiết trạm: 100 gói gần nhất đúng như ESP32 gửi, trước khi ghép 5 phút — con nào gửi, giá trị, ghép vào ô nào, **nhận sau** bao lâu (gói gửi bù khi mất mạng sẽ thấy trễ lớn). Trạm V1 không có bảng này.
 
 ### 2.7. App
 
@@ -112,6 +113,7 @@ Chạy **tự động** khi backend khởi động, dữ liệu cũ giữ nguyê
 - Mỗi trạm trong `/api/v1/stations` thêm `drainMm5min` và `sensors` (trạng thái riêng ESP32 nước / mưa; trạm V1 là `null`). `latest.tideCm` có thể là `null`.
 - `PATCH /api/v1/admin/nodes/:nodeId` nhận thêm `drainMm5min`.
 - `GET /api/v1/admin/nodes` thêm mục `tide`.
+- **Mới (09/12):** `GET /api/v1/admin/nodes/:nodeId/samples?limit=200&sensor=water|rain` — gói tin nguyên gốc trong bảng `sensor_samples` (cần `x-admin-key`). Trước đây chỉ xem được bằng `psql` trên máy chủ.
 
 ### 3.4. File code
 

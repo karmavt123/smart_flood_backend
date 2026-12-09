@@ -3,7 +3,7 @@ export interface TrainingRunRecord {
   id: string;
   node_id: string;
   started_at: Date | string;
-  /** auto = tự chạy mỗi ngày; manual = admin bấm "Học lại ngay". */
+  /** auto = tự chạy theo lịch (mặc định mỗi tuần, xem MODEL_RETRAIN_DAY); manual = admin bấm "Học lại ngay". */
   trigger: 'auto' | 'manual';
   /** published = có công thức mới và đã gửi về trạm; skipped = giữ công thức cũ; failed = lỗi. */
   status: 'published' | 'skipped' | 'failed';
